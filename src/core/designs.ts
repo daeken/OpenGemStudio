@@ -9,7 +9,7 @@ function material(name:string,ri:number,sg:number,dispersion:number,color:string
 }
 
 export const materials=[
-  material('Aquamarine',1.577,2.72,0.014,'#39dcdf',1.08),
+  material('Aquamarine',1.577,2.72,0.014,'#17c6cc',1.08),
   material('Amethyst',1.544,2.65,0.013,'#ae70f4'),
   material('Blue sapphire',1.762,4,0.018,'#4a78f6'),
   material('Citrine',1.544,2.65,0.013,'#ffb93d'),

@@ -84,5 +84,7 @@ export interface View {
   yaw: number
   tilt: number
   zoom: number
+  perspective?: boolean
+  roll?: number
 }
 export type Style = 'Render' | 'Solid' | 'Wireframe'
