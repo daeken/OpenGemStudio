@@ -1,0 +1,62 @@
+# OpenGemStudio
+
+[**Open the studio**](https://daeken.github.io/OpenGemStudio/) · [Design and optics notes](docs/model.md) · [MIT License](LICENSE)
+
+Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray tracing and exports run on the device. There is no account, server-side computation, tracking script or paid service to set up.
+
+[![An editable round brilliant rendered in aquamarine alongside the cutting sequence, gear and mast controls](docs/studio.png)](https://daeken.github.io/OpenGemStudio/)
+
+## Try a design
+
+1. Drag the stone to orbit, Shift-drag to roll, or double-click to reset. Pick a facet or a tier in the cutting sequence.
+2. Change an angle, depth or index. The preview updates while you work. Choose **Apply changes** to keep it or press **Esc** to cancel.
+3. Open **Tools → Cutting assistant** to replay the sequence from a block of rough, one facet or tier at a time.
+4. Use **File → Save project** to download a portable `.ogs` file. Drop it on the studio or use **File → Open project** to continue.
+
+For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. The in-app **Studio guide** covers the first cut, meetpoints and shortcuts. On a phone, use the bottom tabs to switch between the design, sequence and cut controls.
+
+## Workbench
+
+- **Faceting** — Rectangular starting stock, custom gears, symmetrical and arbitrary positions, mirroring, fractional indices, vertex and edge meetpoints, fine adjustment and jump-to-meet.
+- **Editing** — Reorder tiers, hide cuts, mark preforms, frost individual facets, adjust notes and undo or redo applied changes. Rotate or reflect a design, resize the girdle, scale the outline or change tangent ratios independently.
+- **Materials** — Choose a preset or specify refractive index, dispersion, color, clarity, density and specific gravity. Inspect the result under several lighting models, including angle rings and leakage highlighting.
+- **Analysis** — Trace a light path and inspect incidence angles, plot performance across two tilt axes, compare a grid of candidate cuts and calculate size, estimated weight and yield.
+- **Outputs** — Printable cutting sheets with vector diagrams, CSV, PNG, animated GIF, OBJ, STL and DXF. Select **Print / PDF** and use your browser's PDF destination for a PDF copy.
+
+## Project data
+
+OpenGemStudio stores up to 16 recent projects in this browser's local storage when available. Clearing site data or using a private window can remove them. Download important work as `.ogs` files. The format is [versioned JSON](docs/model.md#project-files).
+
+OpenGemStudio is an independent implementation informed by the [public Gem Cut Studio documentation](https://gemcutstudio.com/documentation/) and [screenshots](https://gemcutstudio.com/screenshots/). It uses original code and examples. It does not read or write Gem Cut Studio, GemCad or Datavue files. The renderer and analysis are idealized estimates. Verify the diagram, winding and meets before cutting valuable rough.
+
+## Run locally
+
+Use Node.js 22.12 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+The development server prints the local URL. To test the generated static site, run `npm run build` and then `npm run preview`.
+
+## Test
+
+```sh
+npm test
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+The build includes a strict TypeScript check. The browser suite runs against the compiled site and checks real project round-trips, downloads, optical tools, printing and phone layouts. Set `STUDIO_URL` to a deployed site ending in a slash to run the browser suite there.
+
+## Host it
+
+Serve the contents of `dist/` over HTTP or HTTPS on a static host. Assets use relative URLs, so the same build can run at the root of a domain or in a subdirectory. Include the worker files, fonts and notices.
+
+For a GitHub fork, `npm run deploy` builds the app and publishes the generated tree to the `gh-pages` branch of **origin**. It uses a temporary Git index and a normal push. Select that branch and the root directory in the repository's [Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Future deployments use the same command.
+
+## License
+
+[MIT](LICENSE). Bundled libraries, icons and fonts retain their [respective licenses](public/THIRD_PARTY_NOTICES.txt). After changing runtime dependencies, check the package list in `scripts/notices.sh` and run `npm run notices`.
