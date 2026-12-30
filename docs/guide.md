@@ -27,7 +27,7 @@ Each **Jump** means a single click starting at zero depth. The slider measures t
 
 ## Inspect and edit
 
-Select P2 in the sequence, then choose the **Pavilion** diagram. The highlighted positions in the ring match the gear. Choose **View → Render inset** to see a separate rendering while editing. Both models rotate independently.
+Select P2 in the sequence, then choose the **Pavilion** diagram. The highlighted positions in the ring match the gear. Choose **View → Render inset** to see a separate rendering while editing. Both models rotate independently. On a desktop, press **F** for an expanded view with **Cut controls** and **Add meet** beside the stone.
 
 ![The eight pavilion mains in Solid mode with the gear ring and rendering inset](pavilion.png)
 
@@ -38,7 +38,7 @@ Select P2 in the sequence, then choose the **Pavilion** diagram. The highlighted
 
 ## Compare optical behavior
 
-Open **Tools → Material and lighting**. Try changing the refractive index, then choose **Lighting → Highlight leakage** to see where light escapes through the pavilion. Apply the settings you want to compare.
+Choose **File → Make a copy** to try variations without changing your original. Open **Tools → Material and lighting**. Try changing the refractive index, then choose **Lighting → Highlight leakage** to see where light escapes through the pavilion. Apply the settings you want to compare.
 
 Open **Tools → Tilt performance**. Drag across the plot or use the arrow keys to compare light return and windowing at nearby angles. Repeat along the other axis, especially for elongated cuts. The graph settings carry over to **Tools → Manual optimizer** for the current session.
 

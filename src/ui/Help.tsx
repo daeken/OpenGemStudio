@@ -208,10 +208,12 @@ const sections = [
     <>
       <p>
         Applied changes are saved on this browser when local storage is available. Find up to 16
-        recent projects in the design library. Clearing browser data can remove them.
+        projects under <b>Design library → Recent</b>. You can copy or download any entry. To remove
+        a local copy, open a different design first. Clearing browser data can remove all entries.
       </p>
       <p>
-        <b>Save project</b> downloads an editable .ogs file. Open it through File or drop it on the
+        <b>File → Make a copy</b> starts a variation without changing the original.
+        <b> Save project</b> downloads an editable .ogs file. Open it through File or drop it on the
         studio. The format is versioned JSON, specific to OpenGemStudio.
       </p>
       <p>
@@ -237,6 +239,7 @@ const sections = [
           ['Increment a number', '↑ / ↓'],
           ['Larger step', 'Shift ↑ / ↓'],
           ['Roll the stone', 'Shift + drag'],
+          ['Pan when zoomed in', 'Alt + drag'],
           ['Trace a ray in Light paths', 'Ctrl / ⌘ + click'],
           ['Clear rays', 'Ctrl / ⌘ D'],
           ['Open this guide', '?'],

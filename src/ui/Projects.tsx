@@ -4,6 +4,8 @@ import {
   Check,
   ChevronRight,
   Cog,
+  Copy,
+  Download,
   FilePlus2,
   Gem,
   History,
@@ -12,11 +14,13 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react'
+import { download, filename } from '../core/export'
+import { serialize } from '../core/project'
 import { blank, examples } from '../core/designs'
 import { fractionalCount, gears, remap } from '../core/gear'
 import { build } from '../core/mesh'
 import type { Design } from '../core/types'
-import { Actions, Dialog, Field, Numeric, Select, Toggle } from './controls'
+import { Actions, Dialog, Field, IconButton, Numeric, Select, Toggle } from './controls'
 import { Preview, Stone } from './Stone'
 import { defaults, type Workspace } from './workspace'
 import { crownView, studioView } from '../core/camera'
@@ -200,7 +204,7 @@ function ProjectThumb({
     [project],
   )
   return (
-    <button className="design-card" onClick={onOpen}>
+    <button className="design-card" onClick={onOpen} title={project.title}>
       <div className="design-image">
         <Stone
           scene={scene}
@@ -252,12 +256,48 @@ export function LibraryDialog({ ws }: ToolProps) {
         <div className="design-grid">
           {recent
             ? ws.library.map((item) => (
-                <ProjectThumb
-                  key={item.id}
-                  project={item.design}
-                  onOpen={() => ws.replace(item.design, item.id)}
-                  sub={new Date(item.time).toLocaleString()}
-                />
+                <div className="recent-project" key={item.id}>
+                  <ProjectThumb
+                    project={item.design}
+                    onOpen={() => ws.replace(item.design, item.id)}
+                    sub={new Date(item.time).toLocaleString(undefined, {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
+                  />
+                  {item.id === ws.currentId && <span className="project-current">Current</span>}
+                  <div className="recent-actions">
+                    <IconButton
+                      title={'Copy ' + item.design.title}
+                      onClick={() => ws.duplicate(item.design)}
+                    >
+                      <Copy />
+                    </IconButton>
+                    <IconButton
+                      title={'Download ' + item.design.title}
+                      onClick={() =>
+                        download(
+                          filename(item.design.title) + '.ogs',
+                          serialize(item.design),
+                          'application/json',
+                        )
+                      }
+                    >
+                      <Download />
+                    </IconButton>
+                    <IconButton
+                      title={
+                        item.id === ws.currentId
+                          ? 'Open another project before removing this one'
+                          : 'Remove ' + item.design.title + ' from Recent'
+                      }
+                      disabled={item.id === ws.currentId}
+                      onClick={() => ws.removeRecent(item)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                </div>
               ))
             : examples.map((project) => (
                 <ProjectThumb

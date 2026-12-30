@@ -98,6 +98,16 @@ function readProjects(snapshot: string | null): Stored[] {
 function record(design: Design): Stored {
   return { design, id: newId(), time: Date.now() }
 }
+function copyDesign(source: Design, projects: Stored[]) {
+  const used = new Set(projects.map((p) => p.design.title))
+  const name = (source.title.replace(/ \(copy(?: \d+)?\)$/, '') || 'Untitled design')
+    .slice(0, 108)
+    .trimEnd()
+  let title = name + ' (copy)'
+  for (let i = 2; used.has(title); i++) title = name + ' (copy ' + i + ')'
+  return { ...source, title }
+}
+
 function initialSetup(d: Design) {
   return cutSetup(
     d,
@@ -160,7 +170,26 @@ export function useWorkspace() {
     // Only validate the recent designs again when another tab changed storage.
     // A denied storage write still leaves the in-memory library available.
     const saved = storedSnapshot()
-    const others = saved !== null && saved !== snapshot.current ? readProjects(saved) : library
+    const changedElsewhere = saved !== null && saved !== snapshot.current
+    const others = changedElsewhere ? readProjects(saved) : library
+    if (changedElsewhere) {
+      const previous = library.find((p) => p.id === current.id)
+      const incoming = others.find((p) => p.id === current.id)
+      // Do not replace a different edit that arrived while this tab was open.
+      // Compare parsed content, not timestamps or property insertion order.
+      if (previous && incoming) {
+        const latest = serialize(incoming.design)
+        if (
+          latest !== serialize(parseDesign(previous.design)) &&
+          latest !== serialize(parseDesign(design))
+        ) {
+          const copy = incoming.design.title === design.title ? copyDesign(design, others) : design
+          setCurrent(record(copy))
+          setMessage('Another tab changed this project. Your edits are in a separate copy.')
+          return
+        }
+      }
+    }
     const projects = [current, ...others.filter((item) => item.id !== current.id)].slice(0, 16)
     setLibrary(projects)
     try {
@@ -270,7 +299,11 @@ export function useWorkspace() {
     if (!allowDiscard()) return
     if (!stored && !window.confirm('Browser storage is unavailable. Replace the current design?'))
       return
-    setCurrent({ ...record(d), id: existing ?? newId() })
+    if (existing === current.id) {
+      close()
+      return
+    }
+    setCurrent(existing ? { design: d, id: existing, time: Date.now() } : record(d))
     setPast([])
     setFuture([])
     setCut(initialSetup(d))
@@ -281,6 +314,48 @@ export function useWorkspace() {
     setPanel(null)
     setWide(false)
     close()
+  }
+  function duplicate(source: Design) {
+    replace(copyDesign(source, library))
+  }
+  function removeRecent(item: Stored) {
+    if (item.id === current.id) return
+    if (
+      !window.confirm(
+        'Remove “' +
+          item.design.title +
+          '” from this browser? This deletes its local recovery copy. Downloaded files will stay on disk.',
+      )
+    )
+      return
+    const saved = storedSnapshot()
+    const changedElsewhere = saved !== null && saved !== snapshot.current
+    const source = changedElsewhere ? readProjects(saved) : library
+    const latest = source.find((p) => p.id === item.id)
+    if (
+      changedElsewhere &&
+      latest &&
+      serialize(latest.design) !== serialize(parseDesign(item.design))
+    ) {
+      window.alert('This design changed in another tab. The newer copy has been kept.')
+      return
+    }
+    const keep = (p: Stored) => p.id !== item.id
+    if (saved !== null) {
+      const text = JSON.stringify(source.filter(keep))
+      try {
+        localStorage.setItem(key, text)
+        // Leave a concurrent change detectable by the next autosave.
+        if (!changedElsewhere) {
+          snapshot.current = text
+          setStored(true)
+        }
+      } catch {
+        window.alert('Browser storage is unavailable. The recovery copy could not be removed.')
+        return
+      }
+    }
+    setLibrary((old) => old.filter(keep))
   }
   function patchTier(id: string, patch: Partial<Tier>) {
     if (!allowDiscard()) return
@@ -365,6 +440,9 @@ export function useWorkspace() {
   return {
     design,
     library,
+    currentId: current.id,
+    duplicate,
+    removeRecent,
     mesh,
     live,
     visible,

@@ -14,6 +14,7 @@ import {
   ClipboardList,
   CloudOff,
   Cog,
+  Copy,
   Download,
   FileJson,
   FilePlus2,
@@ -76,6 +77,7 @@ export function Header({ ws }: { ws: Workspace }) {
     { label: 'Design library', icon: <Library />, action: () => open('library') },
     null,
     { label: 'Save project…', shortcut: command + 'S', icon: <Save />, action: save },
+    { label: 'Make a copy', icon: <Copy />, action: () => ws.duplicate(design) },
     { label: 'Design details', icon: <Pencil />, action: () => open('info') },
     { label: 'Cutting instructions', icon: <ClipboardList />, action: () => open('instructions') },
     {
