@@ -65,7 +65,7 @@ export function scaleOutline(design:Design,scaleX:number,scaleY:number,round=fal
         groups.set(key,{...t,id,label,angle:t.angle===90?90:angle,offset,indices:[],frosted:[]})
       }
       const group=groups.get(key)!
-      const index=mod(Math.atan2(n[0],n[1])*gear/TAU,gear)
+      const index=mod(Math.atan2(n[0],-n[1])*gear/TAU,gear)
       group.indices.push(round?Math.round(index):index)
       if(t.frosted.includes(i))group.frosted.push(round?Math.round(index):index)
     }

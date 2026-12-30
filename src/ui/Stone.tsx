@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { camera, frontFace, localVector, project, screenSize, type Frame } from '../core/camera'
 import { add, basis, clamp, dot, mul, type Vec } from '../core/math'
+import { direction } from '../core/gear'
 import { edges, ROUGH } from '../core/mesh'
 import type { Scene } from '../core/render'
 import type { Face, Mesh, Style, View } from '../core/types'
@@ -91,10 +92,10 @@ export function Drawing({mesh,view,selected,ring=0,labels,mark,print=false}:{
   const labelOnce=new Set<string>()
   return <svg className={'drawing'+(print?' for-print':'')} viewBox={[-border,-border,1000+2*border,1000+2*border].join(' ')} fill="none" strokeLinejoin="round" aria-hidden="true">
     {ring>0&&<g className="graduations">{Array.from({length:ring},(_,i)=>{
-      const a=(view.tilt===180?-1:1)*2*Math.PI*i/ring
-      const n=ring%12===0?12:ring%8===0?8:4
+      const [u,v]=localVector(direction(i,ring,90,'Pavilion'),frame)
+      const n=ring%16===0?16:ring%12===0?12:ring%8===0?8:4
       const major=(i*n)%ring===0
-      const at=(r:number)=>[500+r*Math.sin(a),500-r*Math.cos(a)]
+      const at=(r:number)=>[500+r*u,500-r*v]
       const start=at(497),end=at(major?539:514),label=at(584)
       return <g key={i}><line x1={start[0]} y1={start[1]} x2={end[0]} y2={end[1]}/>{major&&<text x={label[0]} y={label[1]}>{i||ring}</text>}</g>
     })}</g>}

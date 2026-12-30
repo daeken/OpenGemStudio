@@ -12,11 +12,11 @@ function GearDial({ws}:{ws:Workspace}){
   const [editing,setEditing]=useState(false)
   const [dragging,setDragging]=useState(false)
   const base=normalize(cut.base,gear)
-  const position=(i:number,r:number)=>[110+r*Math.sin(TAU*i/gear),110-r*Math.cos(TAU*i/gear)]
+  const position=(i:number,r:number)=>[110+r*Math.sin(TAU*i/gear),110+(cut.side==='Crown'?1:-1)*r*Math.cos(TAU*i/gear)]
   const setBase=(v:number)=>update({base:normalize(v,gear)})
   function point(e:PointerEvent<SVGSVGElement>){
     const rect=e.currentTarget.getBoundingClientRect()
-    const a=Math.atan2(e.clientX-rect.x-rect.width/2,rect.y+rect.height/2-e.clientY)
+    const a=Math.atan2(e.clientX-rect.x-rect.width/2,(cut.side==='Crown'? -1:1)*(rect.y+rect.height/2-e.clientY))
     setBase(Math.round(mod(a*gear/TAU,gear)))
   }
   const n=gear%8===0?8:gear%6===0?6:gear%4===0?4:1
@@ -87,8 +87,7 @@ export function Editor({ws}:{ws:Workspace}){
     setFine(fine===key?null:key)
   }
   function addMeet(){
-    if(result.at&&!cut.locks.length&&cut.dirty)update({locks:[result.at.point]})
-    else{setPicking(!picking);ws.setPanel(null);ws.setSpin(false)}
+    setPicking(!picking);ws.setPanel(null);ws.setSpin(false)
   }
   function removeFacet(){
     if(!original||!facet)return
@@ -137,7 +136,8 @@ export function Editor({ws}:{ws:Workspace}){
         })}
         <div className="two-fields meets">
           <button className="btn" disabled={!jump||!!lockCount} title="Advance depth to the next meetpoint" onClick={()=>{if(jump){setFine(null);update({depth:result.path.depth(jump.offset)})}}}><SkipForward/>Jump</button>
-          <button className="btn" disabled={lockCount>=2} aria-pressed={picking} onClick={addMeet}><Crosshair/>{picking?'Cancel':result.at&&cut.dirty&&!lockCount?'Lock meet':'Add meet'}</button>
+          <button className="btn" disabled={lockCount>=2} aria-pressed={picking} onClick={addMeet}><Crosshair/>{picking?'Cancel':'Add meet'}</button>
+          {result.at&&cut.dirty&&!lockCount&&result.depth>1e-7&&<IconButton title="Lock meet" className="btn lock-meet" onClick={()=>update({locks:[result.at!.point]})}><LockKeyhole/></IconButton>}
         </div>
         {lockCount>0&&<button className="btn subtle" onClick={()=>update({locks:[],angle:result.angle,depth:result.depth})}><Unlink/>Clear {lockCount} {lockCount>1?'meets':'meet'}</button>}
         {facet&&original&&<div className="facet-tools">

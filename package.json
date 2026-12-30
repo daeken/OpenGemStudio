@@ -10,9 +10,11 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run tests",
     "test:e2e": "playwright test",
-    "format": "prettier --write src tests e2e *.ts *.md"
+    "format": "prettier --write src tests e2e *.ts *.md",
+    "notices": "sh scripts/notices.sh",
+    "deploy": "npm run build && sh scripts/publish-pages.sh"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",

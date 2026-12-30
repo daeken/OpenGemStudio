@@ -66,7 +66,7 @@ describe('gears and meets',()=>{
     expect(parseIndices('garbage',96)).toEqual([])
   })
   it('constrains two vertex locks',()=>{
-    const a:Vec=[0,0,.5],b:Vec=[0,.5,0]
+    const a:Vec=[0,0,.5],b:Vec=[0,-.5,0]
     expect(meetAngle(a,b,0,96,'Crown',20)).toBeCloseTo(45)
     expect(meetAngle(a,b,0,96,'Pavilion',20)).toBeNull()
   })

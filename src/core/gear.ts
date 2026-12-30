@@ -62,7 +62,9 @@ export function inferPattern(indices:number[], gear:number):Pattern | null {
 export function direction(index:number, gear:number, angle:number, side:Side): Vec {
   const azimuth=TAU*index/gear
   const s=Math.sin(angle*RAD)
-  return [s*Math.sin(azimuth),s*Math.cos(azimuth),(side==='Crown'?1:-1)*Math.cos(angle*RAD)]
+  // Viewed face up, the zero tooth is at six o’clock. Turning the stone
+  // over about X puts zero at the top and the pavilion indices clockwise.
+  return [s*Math.sin(azimuth),-s*Math.cos(azimuth),(side==='Crown'?1:-1)*Math.cos(angle*RAD)]
 }
 
 export function planes(tier:Tier,gear:number): Plane[] {

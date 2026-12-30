@@ -1,0 +1,69 @@
+import { useState } from 'react'
+import { BookOpen, ExternalLink, Code2, Keyboard } from 'lucide-react'
+import { Dialog } from './controls'
+import type { ToolProps } from './Projects'
+
+const repository='https://github.com/daeken/OpenGemStudio'
+const sections=[
+  ['Your first cut',<>
+    <p>Open a design in <b>File → Design library</b> or choose <b>New design</b> to start from a block of rough.</p>
+    <ol>
+      <li>Select <b>New cut</b> if a tier is selected. Set the side to <b>Pavilion</b>.</li>
+      <li>On a 96-tooth gear, choose index <b>3</b>, symmetry <b>16</b>, mirror <b>0</b> and angle <b>43°</b>.</li>
+      <li>On a fresh cube, try <b>25% depth</b> and watch the facets converge. Increase depth until the flat base disappears.</li>
+      <li>Choose <b>Cut tier</b>. Add a second cut at <b>90°</b> with the same indices to form a girdle. Set depth just beyond the original side faces.</li>
+    </ol>
+    <p>Adjusting a control previews your change. Apply changes to keep it, or press the reset arrow to cancel. A hidden or fully cut-away tier appears dimmed.</p>
+  </>],
+  ['Indices and meets',<>
+    <p><b>Index</b> selects the first position. Drag the gear or click its center number to type. Symmetry repeats the position around the gear. A mirror of 2 puts a pair two teeth on either side of every position.</p>
+    <p>Use the keyboard icon for custom positions. The top tooth on the pavilion is the last number of the gear, equivalent to zero. The crown reverses the vertical axis. Confirm the winding of your machine.</p>
+    <p><b>Depth</b> measures travel inward from first contact as a percentage of the stock span projected on the primary cut normal. This percentage changes with the surrounding geometry. The stored plane offset is absolute.</p>
+    <p><b>Jump</b> advances to the next surviving vertex. Use <b>Lock meet</b> there, or <b>Add meet</b> to pick any vertex or a fraction of an edge. One point locks depth, two lock angle as well. Change the index if a symmetric cut would remove the meet.</p>
+    <p>The primary plane follows the base index, plus the mirror offset if used. For a custom list, it follows the first entry.</p>
+  </>],
+  ['Working in 3D',<>
+    <p>Drag to orbit, Shift-drag to roll, scroll to zoom and double-click to reset. The orientation menu jumps to a face-on or side view. Select a diagram to inspect it in solid mode.</p>
+    <p>Pick a facet to select its tier. Single-facet polish, frost and delete tools appear below the depth controls. The tier menu lets you move or hide a whole tier and mark preforms.</p>
+    <p>Use <b>Cutting assistant</b> to replay the sequence from the original block. Moving tiers affects the sequence of available meets. The final shape uses the intersection of all enabled cutting planes.</p>
+  </>],
+  ['Optics and sizing',<>
+    <p>Select the material name to adjust refractive index, dispersion, clarity, density and lighting. <b>Studio</b> uses light panels around the gem. Use the window highlight or analytical lighting to find leakage.</p>
+    <p><b>Light paths</b> follows a ray from the viewer. <b>Tilt performance</b> samples an orthographic view over a range of angles. <b>Manual optimizer</b> previews new combinations of crown and pavilion slopes.</p>
+    <p><b>Size and yield</b> scales the whole design using any dimension or weight. Estimates assume a homogeneous material and rectangular starting block. Optical previews are idealized and omit inclusions, birefringence and polishing errors.</p>
+  </>],
+  ['Saving and sharing',<>
+    <p>Applied changes are saved on this browser when local storage is available. Find up to 16 recent projects in the design library. Clearing browser data can remove them.</p>
+    <p><b>Save project</b> downloads an editable .ogs file. Open it through File or drop it on the studio. The format is versioned JSON, specific to OpenGemStudio.</p>
+    <p><b>Export</b> offers PNG images, animated GIFs, OBJ, STL and DXF models. Use <b>Print / PDF</b> for a cutting sheet and choose Save as PDF in the print dialog. CSV includes hidden tiers and their status.</p>
+  </>],
+  ['Shortcuts',<>
+    <div className="key-table">{[
+      ['Open project','Ctrl / ⌘ O'],['Download project','Ctrl / ⌘ S'],['Undo','Ctrl / ⌘ Z'],['Redo','Ctrl / ⌘ Shift Z'],['Cutting sheet','Ctrl / ⌘ P'],
+      ['Apply preview','Enter'],['Cancel preview or exit expanded view','Esc'],['Expand viewport','F'],['Increment a number','↑ / ↓'],['Larger step','Shift ↑ / ↓'],['Roll the stone','Shift + drag'],['Trace a ray in Light paths','Ctrl / ⌘ + click'],['Clear rays','Ctrl / ⌘ D'],['Open this guide','?']
+    ].map(([label,keys])=><div className="row" key={label}><span>{label}</span><kbd>{keys}</kbd></div>)}</div>
+  </>]
+] as const
+
+export function HelpDialog({ws}:ToolProps){
+  const [tab,setTab]=useState(0)
+  if(ws.tool==='about')return <Dialog title="About OpenGemStudio" onClose={ws.close} footer={<button className="btn primary" onClick={ws.close}>Done</button>}>
+    <div className="stack about">
+      <img src="./gem.svg" alt="" width="58" height="58"/>
+      <h2>OpenGemStudio 0.1</h2>
+      <p>An independent, open-source workbench for gem design. All cutting, ray tracing and export run in your browser.</p>
+      <p>Released under the MIT License. OpenGemStudio is independent of Gem Cut Studio and does not open its project files.</p>
+      <a href={repository} target="_blank" rel="noreferrer"><Code2/>Source code<ExternalLink/></a>
+      <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">Third-party notices<ExternalLink/></a>
+    </div>
+  </Dialog>
+  return <Dialog title="Studio guide" icon={<BookOpen/>} onClose={ws.close} className="guide-dialog" footer={<>
+    <button className="btn subtle push" onClick={()=>ws.open('about')}>About</button>
+    <button className="btn primary" onClick={ws.close}>Done</button>
+  </>}>
+    <div className="guide-grid">
+      <div>{sections.map(([name],i)=><button key={name} aria-pressed={tab===i} onClick={()=>setTab(i)}>{i===5&&<Keyboard/>}{name}</button>)}</div>
+      <section className="stack"><h2>{sections[tab][0]}</h2>{sections[tab][1]}</section>
+    </div>
+  </Dialog>
+}

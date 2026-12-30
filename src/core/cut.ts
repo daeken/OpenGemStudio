@@ -1,4 +1,4 @@
-import { direction, generateIndices, indexLabel, inferPattern, normalize, parseIndices, tierLabel, type Pattern } from './gear'
+import { direction, generateIndices, inferPattern, normalize, parseIndices, tierLabel, type Pattern } from './gear'
 import { approx, dot, EPS, type Vec } from './math'
 import { contacts, meetAngle, travel } from './meet'
 import { build, hasTier } from './mesh'
@@ -36,14 +36,15 @@ export function cutSetup(design:Design,tier?:Tier,carry?:Cut):Cut{
   let depth=0
   if(tier){
     const base=uncut(design,tier.id)
-    const normals=tier.indices.map(i=>direction(i,gear,tier.angle,tier.side))
+    const primary=found?found.base+found.mirror:tier.indices[0]
+    const normals=[primary,...tier.indices].map(i=>direction(i,gear,tier.angle,tier.side))
     depth=travel(base,normals).depth(tier.offset)
   }
   return {
     ...pattern,id:tier?.id??null,side:tier?.side??carry?.side??'Pavilion',
     angle:tier?.angle??carry?.angle??42,depth,dirty:false,
     manual:tier?!found:!!carry?.manual,
-    input:tier?tier.indices.map(i=>indexLabel(i,gear)).join(' '):carry?.input??'',
+    input:tier?tier.indices.map(i=>i||gear).join(' '):carry?.input??'',
     label:tier?.label??'',note:tier?.note??'',locks:[],
     preform:tier?.preform??false,frost:!!tier&&tier.frosted.length===tier.indices.length,
   }
