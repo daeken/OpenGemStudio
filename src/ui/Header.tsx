@@ -14,6 +14,7 @@ import {
   ClipboardList,
   CloudOff,
   Cog,
+  Download,
   FileJson,
   FilePlus2,
   FlipHorizontal,
@@ -168,6 +169,20 @@ export function Header({ ws }: { ws: Workspace }) {
     { label: 'Studio guide', icon: <BookOpen />, action: () => open('help'), shortcut: '?' },
     { label: 'About OpenGemStudio', icon: <Info />, action: () => open('about') },
   ]
+  if (import.meta.env.PROD && !document.querySelector('meta[name="ogs-portable"]')) {
+    helpItems.splice(1, 0, {
+      label: 'Download offline app',
+      icon: <Download />,
+      action: () => {
+        const link = document.createElement('a')
+        link.href = './OpenGemStudio.html'
+        link.download = 'OpenGemStudio.html'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+      },
+    })
+  }
   const exportItems: MenuItems = [
     { label: 'Project · OGS', icon: <FileJson />, action: save },
     { label: 'Cutting sheet · PDF', icon: <Printer />, action: () => open('instructions') },

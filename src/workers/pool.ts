@@ -1,3 +1,4 @@
+import RenderWorker from './render.worker?worker&inline'
 import type { Tile } from './render.worker'
 import { Renderer, type Scene } from '../core/render'
 
@@ -19,7 +20,7 @@ function launch() {
   try {
     const n = Math.min(4, Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
     for (let i = 0; i < n; i++) {
-      idle.push(new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' }))
+      idle.push(new RenderWorker())
     }
   } catch {
     fallback = true

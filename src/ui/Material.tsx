@@ -366,6 +366,11 @@ export function YieldDialog({ ws }: ToolProps) {
   const { design, mesh } = ws
   const [scale, setScale] = useState(design.scale)
   const [sg, setSg] = useState(design.material.sg)
+  const [densityPreset, setDensityPreset] = useState(
+    () =>
+      materials.find((m) => m.name === design.material.name && m.sg === design.material.sg)?.name ??
+      'Custom',
+  )
   const [w, l, h] = mesh.size
   const [p, g, c] = mesh.sections
   const dimensions: [string, number][] = [
@@ -443,9 +448,12 @@ export function YieldDialog({ ws }: ToolProps) {
             <Field label="Density preset">
               <Select
                 label="Density preset"
-                value={materials.find((m) => m.sg === sg)?.name || 'Custom'}
+                value={densityPreset}
                 options={['Custom', ...materials.map((m) => m.name)]}
-                onChange={(name) => setSg(materials.find((m) => m.name === name)?.sg ?? sg)}
+                onChange={(name) => {
+                  setDensityPreset(name)
+                  setSg(materials.find((m) => m.name === name)?.sg ?? sg)
+                }}
               />
             </Field>
             <Field label="Specific gravity">
@@ -455,7 +463,10 @@ export function YieldDialog({ ws }: ToolProps) {
                 max={30}
                 value={sg}
                 digits={3}
-                onChange={setSg}
+                onChange={(value) => {
+                  setSg(value)
+                  setDensityPreset('Custom')
+                }}
               />
             </Field>
           </div>

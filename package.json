@@ -8,11 +8,11 @@
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
-    "build": "npm run check && vite build",
+    "build": "npm run check && vite build && node scripts/portable.mjs",
     "preview": "vite preview",
     "test": "vitest run tests",
     "test:e2e": "playwright test",
-    "format": "prettier --write src tests e2e *.ts *.md",
+    "format": "prettier --write src tests e2e *.ts *.md scripts/*.mjs",
     "notices": "sh scripts/notices.sh",
     "deploy": "npm run build && sh scripts/publish-pages.sh"
   },

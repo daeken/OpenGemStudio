@@ -117,7 +117,6 @@ export function useWorkspace() {
   const [showDiagrams, setShowDiagrams] = useState(true)
   const [showEdges, setShowEdges] = useState(true)
   const [spin, setSpin] = useState(false)
-  const [preview, setPreview] = useState<Design | null>(null)
   const [transformMode, setTransformMode] = useState('Tangent ratio')
   const [exportMode, setExportMode] = useState('Image')
   const mesh = useMemo(() => build(design)!, [design])
@@ -125,7 +124,7 @@ export function useWorkspace() {
   const result = useMemo(() => solve(design, cut, base), [design, cut, base])
   const original = design.tiers.find((t) => t.id === cut.id)
   const live = picking ? base : cut.dirty && result.mesh && !result.error ? result.mesh : mesh
-  const visible = preview ?? (cut.dirty && result.mesh && !result.error ? result.candidate : design)
+  const visible = cut.dirty && result.mesh && !result.error ? result.candidate : design
 
   useEffect(() => {
     const projects = [current, ...readProjects().filter((item) => item.id !== current.id)].slice(
@@ -175,7 +174,6 @@ export function useWorkspace() {
   }
   function close() {
     setTool(null)
-    setPreview(null)
   }
   function reset() {
     setCut(cutSetup(design, original))
@@ -194,8 +192,8 @@ export function useWorkspace() {
     setPicking(false)
     setTool(next)
   }
-  function select(id: string | null, face?: Face) {
-    if (id !== cut.id && !allowDiscard()) return
+  function select(id: string | null, face?: Face, dialog?: 'tier' | 'delete') {
+    if ((id !== cut.id || dialog === 'delete') && !allowDiscard()) return
     if (id !== cut.id || !cut.dirty)
       setCut(
         cutSetup(
@@ -207,6 +205,7 @@ export function useWorkspace() {
     setPicking(false)
     setFacet(face ?? null)
     setPanel('editor')
+    if (dialog) setTool(dialog)
   }
   function switchTo(d: Design, selected: string | null = cut.id) {
     const t = d.tiers.find((t) => t.id === selected)
@@ -362,8 +361,6 @@ export function useWorkspace() {
     setShowDiagrams,
     showEdges,
     setShowEdges,
-    preview,
-    setPreview,
     change,
     replace,
     patchTier,

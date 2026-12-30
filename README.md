@@ -13,7 +13,11 @@ Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray 
 3. Open **Tools → Cutting assistant** to replay the sequence from a block of rough, one facet or tier at a time.
 4. Use **File → Save project** to download a portable `.ogs` file. Drop it on the studio or use **File → Open project** to continue.
 
-For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. The in-app **Studio guide** covers the first cut, meetpoints and shortcuts. On a phone, use the bottom tabs to switch between the design, sequence and cut controls.
+For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. The in-app **Studio guide** covers the first cut, meetpoints and shortcuts. On a phone, pinch to zoom the main view. Use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
+
+### Work offline
+
+Choose **Help → Download offline app** on the [hosted site](https://daeken.github.io/OpenGemStudio/). Save `OpenGemStudio.html` and open it directly in your browser. The single file contains the studio, workers, fonts and license notices. No installation or network connection is required. Use **Save project** and **Open project** to transfer designs between the hosted and offline copies. Local storage is separate and may be unavailable for local files.
 
 ## Workbench
 
@@ -45,15 +49,15 @@ The development server prints the local URL. To test the generated static site, 
 ```sh
 npm test
 npm run build
-npx playwright install chromium webkit
+npx playwright install chromium webkit firefox
 npm run test:e2e
 ```
 
-The build includes a strict TypeScript check. The browser suite runs against the compiled site and checks real project round-trips, downloads, optical tools, printing and phone layouts. Set `STUDIO_URL` to a deployed site ending in a slash to run the browser suite there.
+The build includes a strict TypeScript check. The browser suite runs against the compiled site and checks real project round-trips, downloads, optical tools, printing, phone layouts and offline use in Chromium, WebKit and Firefox. The two-finger zoom test uses Chromium’s multitouch driver. Set `STUDIO_URL` to a deployed site ending in a slash to run the browser suite there.
 
 ## Host it
 
-Serve the contents of `dist/` over HTTP or HTTPS on a static host. Assets use relative URLs, so the same build can run at the root of a domain or in a subdirectory. Include the worker files, fonts and notices.
+Serve the contents of `dist/` over HTTP or HTTPS on a static host. Assets use relative URLs, so the same build can run at the root of a domain or in a subdirectory. The build also creates `dist/OpenGemStudio.html`, a standalone copy for offline use.
 
 For a GitHub fork, `npm run deploy` builds the app and publishes the generated tree to the `gh-pages` branch of **origin**. It uses a temporary Git index and a normal push. Select that branch and the root directory in the repository's [Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Future deployments use the same command.
 

@@ -24,6 +24,7 @@ import { indexLabel, normalize } from '../core/gear'
 import { approx, clean, mod, TAU } from '../core/math'
 import { Field, IconButton, Slider, Stepper } from './controls'
 import { SideIcon } from './Sequence'
+import { Stone, useOrbit } from './Stone'
 import type { Workspace } from './workspace'
 
 function GearDial({ ws }: { ws: Workspace }) {
@@ -169,6 +170,28 @@ function GearDial({ ws }: { ws: Workspace }) {
   )
 }
 
+function MobilePreview({ ws }: { ws: Workspace }) {
+  const initial = { yaw: 0, tilt: ws.cut.side === 'Pavilion' ? 156 : 24, zoom: 1 }
+  const [view, setView] = useState(initial)
+  const { events } = useOrbit(view, setView)
+  const { material, render } = ws.visible
+  return (
+    <div
+      className="mobile-cut-preview"
+      role="region"
+      aria-label="Live cut preview"
+      {...events}
+      onDoubleClick={() => setView(initial)}
+    >
+      <Stone
+        scene={{ mesh: ws.live, view, material, render }}
+        mode="Solid"
+        selected={ws.cut.dirty && !ws.result.error ? ws.result.tier.id : ws.cut.id}
+      />
+    </div>
+  )
+}
+
 function ManualIndices({ ws }: { ws: Workspace }) {
   return (
     <div className="manual-indices stack">
@@ -266,7 +289,9 @@ export function Editor({ ws }: { ws: Workspace }) {
               onClick={() =>
                 update({
                   manual: !cut.manual,
-                  input: result.indices.map((i) => indexLabel(i, gear)).join(' '),
+                  input: result.indices
+                    .map((i) => (i || gear).toFixed(12).replace(/\.?0+$/, ''))
+                    .join(' '),
                 })
               }
             >
@@ -277,7 +302,10 @@ export function Editor({ ws }: { ws: Workspace }) {
             <ManualIndices ws={ws} />
           ) : (
             <>
-              <GearDial ws={ws} />
+              <div className="cut-split">
+                <GearDial ws={ws} />
+                {ws.panel === 'editor' && <MobilePreview key={cut.side} ws={ws} />}
+              </div>
               <div className="two-fields">
                 <Field label="Symmetry">
                   <Stepper

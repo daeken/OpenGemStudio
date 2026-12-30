@@ -368,16 +368,41 @@ export function Stone({
   )
 }
 
-export function useOrbit(view: View, onChange: (v: View) => void) {
+export function useOrbit(view: View, onChange: (v: View) => void, pinchZoom = false) {
   const start = useRef<{ x: number; y: number; view: View; drag: boolean; id: number } | null>(null)
   const dragged = useRef(false)
+  const touches = useRef(new Map<number, [number, number]>())
+  const pinch = useRef<{ distance: number; view: View } | null>(null)
+  function separation() {
+    const [a, b] = Array.from(touches.current.values())
+    return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))
+  }
   const [moving, setMoving] = useState(false)
   function down(e: ReactPointerEvent<HTMLElement>) {
+    if (pinchZoom && e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY])
+      if (touches.current.size === 2) {
+        pinch.current = { distance: separation(), view }
+        start.current = null
+        dragged.current = true
+        setMoving(true)
+        for (const id of touches.current.keys()) e.currentTarget.setPointerCapture(id)
+      }
+      if (touches.current.size > 1) return
+    }
     if (e.button !== 0 || !e.isPrimary) return
     dragged.current = false
     start.current = { x: e.clientX, y: e.clientY, view, drag: false, id: e.pointerId }
   }
   function move(e: ReactPointerEvent<HTMLElement>) {
+    if (touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY])
+      if (pinch.current && touches.current.size >= 2) {
+        const { view: original, distance } = pinch.current
+        onChange({ ...original, zoom: clamp((original.zoom * separation()) / distance, 0.4, 5) })
+        return
+      }
+    }
     const origin = start.current
     if (!origin || e.pointerId !== origin.id) return
     const [dx, dy] = [e.clientX - origin.x, e.clientY - origin.y]
@@ -396,6 +421,13 @@ export function useOrbit(view: View, onChange: (v: View) => void) {
     )
   }
   function end(e: ReactPointerEvent<HTMLElement>) {
+    if (touches.current.delete(e.pointerId) && pinch.current) {
+      if (touches.current.size < 2) {
+        pinch.current = null
+        setMoving(false)
+      }
+      return
+    }
     if (e.pointerId !== start.current?.id) return
     start.current = null
     setMoving(false)
@@ -407,7 +439,12 @@ export function useOrbit(view: View, onChange: (v: View) => void) {
       onPointerMove: move,
       onPointerUp: end,
       onPointerCancel: end,
-      onLostPointerCapture: end,
+      onLostPointerCapture: (e: ReactPointerEvent<HTMLElement>) => {
+        if (e.currentTarget === e.target) end(e)
+      },
+      onPointerLeave: (e: ReactPointerEvent<HTMLElement>) => {
+        if (e.pointerType === 'mouse' && !e.currentTarget.hasPointerCapture(e.pointerId)) end(e)
+      },
       onClickCapture: (e: React.MouseEvent) => {
         if (dragged.current) {
           e.stopPropagation()

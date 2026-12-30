@@ -1,3 +1,4 @@
+import GifWorker from '../workers/gif.worker?worker&inline'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpFromLine, Download, Pause, Play, RefreshCcw } from 'lucide-react'
 import { frameView, motions, type Motion } from '../core/animation'
@@ -41,9 +42,7 @@ async function gif(
   signal: AbortSignal,
   progress: (n: number) => void,
 ) {
-  const encoder = new Worker(new URL('../workers/gif.worker.ts', import.meta.url), {
-    type: 'module',
-  })
+  const encoder = new GifWorker()
   let failure = false
   encoder.onerror = () => {
     failure = true

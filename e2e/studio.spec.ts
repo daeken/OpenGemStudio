@@ -150,6 +150,10 @@ test('changes material, transforms the outline and calculates a target weight', 
   await button(page, 'Apply').click()
   await expect(page.locator('.status')).toContainText('10.16 × 8.00')
   await menu(page, 'Tools', 'Size and yield')
+  const density = page.getByRole('combobox', { name: 'Density preset' })
+  await density.selectOption('Rose quartz')
+  await expect(density).toHaveValue('Rose quartz')
+  await density.selectOption('Diamond')
   await input(page, 'Weight', '4')
   await button(page, 'Apply size').click()
   await expect(page.locator('.status')).toContainText('4.00 ct')
@@ -246,4 +250,70 @@ test('changes side, picks a vertex and locks an edge without altering the projec
   await button(page, 'Cancel changes').click()
   await expect(page.locator('.save-state')).toHaveText('Saved locally')
   await expect(page.locator('.status')).toContainText('73 facets')
+})
+test('keeps the right tier and unsaved preview when a menu change is declined', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 540 })
+  await input(page, 'Angle', '41.2')
+  await button(page, 'Edit T').hover()
+  await button(page, 'T actions').click()
+  const remove = page.getByRole('menuitem', { name: 'Delete tier', exact: true })
+  await expect(remove).toBeInViewport({ ratio: 0.99 })
+  let prompts = 0
+  page.on('dialog', async (dialog) => {
+    prompts++
+    await dialog.dismiss()
+  })
+  await remove.click()
+  await expect(dialog(page)).toHaveCount(0)
+  expect(prompts).toBe(1)
+  await expect(field(page, 'Angle')).toHaveValue('41.20')
+  await expect(button(page, 'Edit P2')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Cancel changes').click()
+  await button(page, 'Edit T').hover()
+  await menu(page, 'T actions', 'Delete tier')
+  await expect(dialog(page)).toContainText('Delete T?')
+  await button(page, 'Delete tier').click()
+  await expect(button(page, 'Edit T')).toHaveCount(0)
+  await button(page, 'Undo').click()
+  await expect(button(page, 'Edit T')).toHaveCount(1)
+})
+
+test('phone cut controls show a live, independently rotatable model', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 790 })
+  await button(page, 'Cut').click()
+  const preview = page.getByRole('region', { name: 'Live cut preview' })
+  await expect(preview).toBeVisible()
+  const active = preview.locator('.surface.active').first()
+  const points = await active.getAttribute('points')
+  await input(page, 'Angle', '40.8')
+  await expect(active).not.toHaveAttribute('points', points!)
+  const changed = await active.getAttribute('points')
+  const box = (await preview.boundingBox())!
+  await page.mouse.move(box.x + 50, box.y + 50)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 110, box.y + 75, { steps: 5 })
+  await page.mouse.up()
+  await expect(active).not.toHaveAttribute('points', changed!)
+  await button(page, 'Cancel changes').click()
+  await expect(field(page, 'Angle')).toHaveValue('41.50')
+  await expect(page.locator('.editor-scroll')).toHaveJSProperty('scrollLeft', 0)
+})
+
+test.describe('two-finger navigation', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('pinches to zoom without selecting a facet', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The multitouch input driver uses Chromium CDP.')
+    const driver = await page.context().newCDPSession(page)
+    const touches = (spread: number) => [
+      { id: 0, x: 195 - spread, y: 320 },
+      { id: 1, x: 195 + spread, y: 320 },
+    ]
+    await driver.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches(48) })
+    await driver.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches(72) })
+    await driver.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('.zoom-level')).toHaveText('150%')
+    await expect(page.locator('.mobile-nav button[aria-pressed=true]')).toHaveText('View')
+  })
 })

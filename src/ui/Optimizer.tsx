@@ -88,14 +88,12 @@ export function OptimizerDialog({ ws }: ToolProps) {
   )
   const [x, y] = position
   const cell = cells[y * n + x]
-  const selected = cell.scene ?? cells.find((cell) => cell.scene)?.scene
-  const { data, error } = useSweep(
-    selected ?? { mesh, material, render, view: crownView },
-    20,
-    'X',
-    42,
-    21,
+  const fallback = useMemo(
+    () => ({ mesh, material, render, view: crownView }),
+    [mesh, material, render],
   )
+  const selected = cell.scene ?? cells.find((cell) => cell.scene)?.scene ?? fallback
+  const { data, error } = useSweep(selected, 20, 'X', 42, 21)
   const center = (k = n) => setPos([Math.floor(k / 2), Math.floor(k / 2)])
   function refine() {
     const w = (pRange[1] - pRange[0]) / 4,

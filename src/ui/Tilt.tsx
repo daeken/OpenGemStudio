@@ -1,3 +1,4 @@
+import TiltWorker from '../workers/tilt.worker?worker&inline'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartNoAxesCombined, Download, Image, Pause, Play, Video } from 'lucide-react'
 import { crownView } from '../core/camera'
@@ -15,9 +16,7 @@ export function useSweep(scene: Scene, range: number, axis: TiltAxis, n = 64, st
   useEffect(() => {
     set([])
     setError('')
-    const worker = new Worker(new URL('../workers/tilt.worker.ts', import.meta.url), {
-      type: 'module',
-    })
+    const worker = new TiltWorker()
     worker.onmessage = ({ data }) => {
       set(data)
       worker.terminate()

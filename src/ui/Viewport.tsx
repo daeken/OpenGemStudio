@@ -168,10 +168,14 @@ export function Viewport({ ws }: { ws: Workspace }) {
   const [fraction, setFraction] = useState(50)
   const [viewSettings, toggleViewSettings] = useState(false)
   const [ref, { width, height }] = useBounds<HTMLDivElement>()
-  const { moving, events } = useOrbit(view, (v) => {
-    setView(v)
-    setSpin(false)
-  })
+  const { moving, events } = useOrbit(
+    view,
+    (v) => {
+      setView(v)
+      setSpin(false)
+    },
+    true,
+  )
   const scene = useMemo(
     () => ({ view, mesh: live, render: visible.render, material: visible.material }),
     [view, live, visible.render, visible.material],

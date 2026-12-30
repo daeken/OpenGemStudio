@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -275,7 +276,6 @@ export function Menu({
   items,
   align = 'left',
   className = '',
-  up = false,
   disabled = false,
 }: {
   label: string
@@ -283,12 +283,37 @@ export function Menu({
   items: MenuItems
   align?: 'right' | 'left'
   className?: string
-  up?: boolean
   disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    // Keep menus reachable even when their trigger is inside a scrolling sequence.
+    const place = () => {
+      const trigger = root.current
+      const popup = menu.current
+      if (!trigger || !popup) return
+      const box = trigger.getBoundingClientRect()
+      const { offsetWidth: width, offsetHeight: height } = popup
+      const x = align === 'right' ? box.right - width : box.left
+      const below = box.bottom + 6
+      const top =
+        below + height > innerHeight - 6 && box.top > innerHeight - box.bottom
+          ? box.top - height - 6
+          : below
+      popup.style.left = clamp(x, 6, innerWidth - width - 6) + 'px'
+      popup.style.top = clamp(top, 6, innerHeight - height - 6) + 'px'
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, align])
   useEffect(() => {
     if (!open) return
     function close(e: Event) {
@@ -321,10 +346,15 @@ export function Menu({
         disabled={disabled}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             setOpen(true)
-            requestAnimationFrame(() => menu.current?.querySelector('button')?.focus())
+            requestAnimationFrame(() => {
+              const available =
+                menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+              if (available?.length)
+                available[e.key === 'ArrowDown' ? 0 : available.length - 1].focus()
+            })
           }
         }}
       >
@@ -333,7 +363,7 @@ export function Menu({
       {open && (
         <div
           ref={menu}
-          className={'popup ' + align + (up ? ' up' : '')}
+          className="popup"
           role="menu"
           aria-label={label}
           onKeyDown={(e) => {

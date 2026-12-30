@@ -179,7 +179,7 @@ export function HelpDialog({ ws }: ToolProps) {
             Source code
             <ExternalLink />
           </a>
-          <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
+          <a href="./THIRD_PARTY_NOTICES.txt" download="OpenGemStudio-notices.txt">
             Third-party notices
             <ExternalLink />
           </a>

@@ -65,10 +65,7 @@ export function tierItems(ws: Workspace, t: Tier): MenuItems {
     {
       label: 'Tier details',
       icon: <Pencil />,
-      action: () => {
-        ws.select(t.id)
-        ws.open('tier')
-      },
+      action: () => ws.select(t.id, undefined, 'tier'),
     },
     {
       label: 'Move up',
@@ -103,10 +100,7 @@ export function tierItems(ws: Workspace, t: Tier): MenuItems {
       label: 'Delete tier',
       icon: <Trash2 />,
       danger: true,
-      action: () => {
-        ws.select(t.id)
-        ws.open('delete')
-      },
+      action: () => ws.select(t.id, undefined, 'delete'),
     },
   ]
 }
@@ -233,7 +227,7 @@ export function Sequence({ ws }: { ws: Workspace }) {
                         className="tier-grid"
                         aria-pressed={active}
                         onClick={() => ws.select(t.id)}
-                        onDoubleClick={() => ws.open('tier')}
+                        onDoubleClick={() => active && ws.open('tier')}
                         aria-label={'Edit ' + t.label}
                         title={
                           t.hidden
@@ -261,7 +255,6 @@ export function Sequence({ ws }: { ws: Workspace }) {
                         label={t.label + ' actions'}
                         className="row-menu icon-button"
                         align="right"
-                        up={index > 3}
                         trigger={<Ellipsis />}
                         items={tierItems(ws, t)}
                       />
