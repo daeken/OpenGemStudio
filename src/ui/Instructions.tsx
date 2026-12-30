@@ -1,34 +1,36 @@
 import { useState } from 'react'
 import { ClipboardList, Download, Printer } from 'lucide-react'
-import { diagramCodes, sheetProfile } from '../core/annotations'
+import { headings, sheetNotes } from '../core/details'
+import { sheetProfile } from '../core/annotations'
 import { crownView, pavilionView } from '../core/camera'
 import { download, filename } from '../core/export'
-import { indexLabel } from '../core/gear'
+import {
+  windingNote,
+  additional,
+  cuttingList,
+  indexList,
+  stockTiers,
+  type SheetStyle,
+  type PaperSize,
+} from '../core/sheet'
 import { carats, ROUGH, widthRatios } from '../core/mesh'
 import { criticalAngle } from '../core/optics'
-import type { Tier } from '../core/types'
-import { Dialog } from './controls'
+import { Dialog, Select } from './controls'
 import type { ToolProps } from './Projects'
-import { indexList } from './Sequence'
+import { TierNote } from './TierNote'
 import { Drawing } from './Stone'
 
-function additional(t: Tier, gear: number) {
-  const options = []
-  if (t.preform) options.push('Preform')
-  if (t.frosted.length === t.indices.length) options.push('Frost all')
-  else if (t.frosted.length)
-    options.push('Frost ' + t.frosted.map((i) => indexLabel(i, gear)).join(', '))
-  return options.join(' · ')
-}
-
-function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
+function Sheet({
+  ws,
+  style,
+  block,
+  editable = false,
+}: ToolProps & { style: SheetStyle; block: boolean; editable?: boolean }) {
   const { design: d, mesh } = ws
   const [diagram, setDiagram] = useState('Crown')
-  const visible = new Set(mesh.faces.map((f) => f.tier))
-  const tiers = d.tiers.filter((t) => !t.hidden && (t.preform || visible.has(t.id)))
-  const hidden = d.tiers.filter((t) => t.hidden)
-  const removed = d.tiers.filter((t) => !t.hidden && !t.preform && !visible.has(t.id))
-  const labels = diagramCodes(tiers)
+  const { visible, tiers, labels, hidden, removed } = cuttingList(d, mesh, block)
+  const compact = style === 'Compact',
+    classic = style === 'Classic'
   const girdles = new Map(tiers.filter((t) => t.angle === 90).map((t) => [t.id, labels.get(t.id)!]))
   const [w, l, h] = mesh.size.map((n) => (n * d.scale).toFixed(2))
   const directions = [
@@ -37,11 +39,12 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
     ['Pavilion', pavilionView],
   ] as const
   const ratios = widthRatios(mesh)
+  const notes = sheetNotes(d)
   return (
     <article
       className={
         'sheet ' +
-        (compact ? 'compact' : '') +
+        (classic ? 'classic' : compact ? 'compact' : '') +
         (tiers.length > 9 && tiers.length <= 13 ? ' medium' : '')
       }
     >
@@ -49,6 +52,9 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
         <div>
           <h1>{d.title}</h1>
           {d.author && <p>{d.author}</p>}
+          {headings(d).map((s, i) => (
+            <p key={i}>{s}</p>
+          ))}
         </div>
         <div className="sheet-logo">
           <img src="./gem.svg" width="23" height="23" alt="" />
@@ -61,7 +67,10 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
           {d.material.sg.toFixed(3)} · Critical angle {criticalAngle(d.material.ri).toFixed(2)}°
         </p>
         <p>
-          <strong>{d.gear} index</strong> · {mesh.faces.length} faces · {tiers.length} tiers
+          <strong>
+            {d.gear} index{ws.prefs.gcs ? ' · GCS' : ''}
+          </strong>{' '}
+          · {mesh.faces.length} faces · {tiers.length} tiers
         </p>
         <p>
           {l} × {w} × {h} mm · Est. {carats(mesh, d).toFixed(3)} ct
@@ -83,6 +92,7 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
               view={view}
               labels={title === 'Profile' ? girdles : labels}
               ring={title === 'Profile' ? 0 : d.gear}
+              reversed={ws.prefs.gcs && title === 'Pavilion'}
               print
             />
             <figcaption>
@@ -148,14 +158,18 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
               </td>
               <td>{t.side}</td>
               <td>{t.angle.toFixed(ws.prefs.precision)}°</td>
-              <td className="sheet-indices">{indexList(t, d.gear)}</td>
+              <td className="sheet-indices">{indexList(t, d.gear, ws.prefs.gcs)}</td>
               <td>{(t.offset * d.scale).toFixed(4)}</td>
               <td>
-                {t.note}
-                {additional(t, d.gear) && (
+                {editable && !t.id.startsWith('$block-') ? (
+                  <TierNote ws={ws} tier={t} sheet />
+                ) : (
+                  t.note
+                )}
+                {additional(t, d.gear, ws.prefs.gcs) && (
                   <strong>
                     {t.note ? ' · ' : ''}
-                    {additional(t, d.gear)}
+                    {additional(t, d.gear, ws.prefs.gcs)}
                   </strong>
                 )}
               </td>
@@ -163,17 +177,14 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
           ))}
         </tbody>
       </table>
-      {d.notes && (
+      {notes && (
         <div className="sheet-notes">
           <h3>Design notes</h3>
-          <p>{d.notes}</p>
+          <p>{notes}</p>
         </div>
       )}
       <footer>
-        <p>
-          Viewed from the pavilion, {d.gear} is at the top and indices increase clockwise. Verify
-          the winding on your machine.
-        </p>
+        <p>{windingNote(d.gear, ws.prefs.gcs)}</p>
         <p>
           Plane mm is the signed perpendicular offset from the block center. Use the meetpoints to
           set cutting depth.
@@ -184,7 +195,30 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
 }
 
 export function InstructionsDialog({ ws }: ToolProps) {
-  const [compact, setCompact] = useState(ws.prefs.print === 'Compact')
+  const [style, choose] = useState<SheetStyle>(ws.prefs.print)
+  const [paper, size] = useState<PaperSize>('A4')
+  const [block, include] = useState(ws.mesh.faces.some((f) => f.tier === ROUGH))
+  const [busy, working] = useState(false)
+  const [error, fail] = useState('')
+  async function pdf() {
+    working(true)
+    fail('')
+    try {
+      const { cuttingPDF } = await import('../core/pdf')
+      const bytes = await cuttingPDF(ws.design, ws.mesh, {
+        precision: ws.prefs.precision,
+        style,
+        paper,
+        block,
+        gcs: ws.prefs.gcs,
+      })
+      download(filename(ws.design.title) + '.pdf', new Blob([bytes], { type: 'application/pdf' }))
+    } catch (e) {
+      fail(e instanceof Error ? e.message : 'The PDF could not be generated.')
+    } finally {
+      working(false)
+    }
+  }
   function csv() {
     const { design: d } = ws
     const rows = [
@@ -192,21 +226,27 @@ export function InstructionsDialog({ ws }: ToolProps) {
         'Tier',
         'Side',
         'Angle (deg)',
-        'Indices (' + d.gear + ')',
+        (ws.prefs.gcs ? 'GCS indices (' : 'Indices (') + d.gear + ')',
         'Offset (mm)',
         'Instruction',
         'Finish',
         'Status',
       ],
-      ...d.tiers.map((t) => [
+      ...[...(block ? stockTiers(d, ws.mesh, true) : []), ...d.tiers].map((t) => [
         t.label,
         t.side,
         t.angle.toFixed(6),
-        indexList(t, d.gear),
+        indexList(t, d.gear, ws.prefs.gcs),
         (t.offset * d.scale).toFixed(6),
         t.note,
-        additional(t, d.gear),
-        t.hidden ? 'Hidden' : ws.mesh.faces.some((f) => f.tier === t.id) ? 'Visible' : 'Cut away',
+        additional(t, d.gear, ws.prefs.gcs),
+        t.id.startsWith('$block-')
+          ? 'Starting block'
+          : t.hidden
+            ? 'Hidden'
+            : ws.mesh.faces.some((f) => f.tier === t.id)
+              ? 'Visible'
+              : 'Cut away',
       ]),
     ]
     const quote = (s: string) =>
@@ -229,10 +269,10 @@ export function InstructionsDialog({ ws }: ToolProps) {
         className="sheet-dialog"
         footer={
           <>
-            <label className="push">
-              <input type="checkbox" checked={compact} onChange={() => setCompact(!compact)} />
-              Compact
-            </label>
+            <button className="btn" disabled={busy} onClick={() => void pdf()}>
+              <Download />
+              {busy ? 'Creating…' : 'Download PDF'}
+            </button>
             <button className="btn" onClick={csv}>
               <Download />
               CSV
@@ -244,10 +284,33 @@ export function InstructionsDialog({ ws }: ToolProps) {
           </>
         }
       >
-        <Sheet ws={ws} compact={compact} />
+        <div className="sheet-options">
+          <Select
+            label="Sheet layout"
+            value={style}
+            options={['Illustrated', 'Compact', 'Classic']}
+            onChange={(v) => choose(v as SheetStyle)}
+          />
+          <Select
+            label="PDF page size"
+            value={paper}
+            options={['A4', 'Letter']}
+            onChange={(v) => size(v as PaperSize)}
+          />
+          <label>
+            <input type="checkbox" checked={block} onChange={() => include(!block)} />
+            Starting block cuts
+          </label>
+        </div>
+        {error && (
+          <p role="alert" className="warning">
+            {error}
+          </p>
+        )}
+        <Sheet ws={ws} style={style} block={block} editable />
       </Dialog>
       <div className="print-only">
-        <Sheet ws={ws} compact={compact} />
+        <Sheet ws={ws} style={style} block={block} />
       </div>
     </>
   )

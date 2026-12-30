@@ -1,0 +1,4 @@
+*.pdf binary
+*.wasm binary
+*.png binary
+/src/optics/bindings/* linguist-generated=true

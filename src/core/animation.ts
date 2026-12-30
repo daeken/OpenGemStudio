@@ -28,3 +28,18 @@ export function frameView(
     roll: (a.roll ?? 0) + ((b.roll ?? 0) - (a.roll ?? 0)) * frac,
   }
 }
+
+/** The two extreme angles only occur once per loop. The reverse pass reuses
+ * the rendered pixels, so neither quantization nor ray tracing drifts. */
+export function degreeFrames(range: number, axis: 'X' | 'Y') {
+  const n = Math.min(75, Math.max(1, Math.round(range)))
+  return Array.from({ length: 2 * n + 1 }, (_, i) => tiltView(i - n, axis))
+}
+export function loopFrames(count: number) {
+  if (count < 2) return [0]
+  return Array.from({ length: 2 * (count - 1) }, (_, i) => (i < count ? i : 2 * (count - 1) - i))
+}
+/** Limit memory held for indexed previews in addition to the two GIF buffers. */
+export function sweepLimit(range: number) {
+  return Math.min(1080, Math.floor(Math.sqrt(48_000_000 / (2 * range + 1))))
+}

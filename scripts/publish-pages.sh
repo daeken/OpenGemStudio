@@ -20,6 +20,11 @@ export GIT_WORK_TREE="$PWD/dist"
 cd dist
 git read-tree --empty
 git add --force -- .
+# Keep the custom domain selected in this repository's Pages settings. GitHub
+# creates CNAME on the publishing branch. A fork starts with its own settings.
+if [ -n "$parent" ] && [ ! -f CNAME ] && git cat-file -e "$parent:CNAME" 2>/dev/null; then
+  git update-index --add --cacheinfo "100644,$(git rev-parse "$parent:CNAME"),CNAME"
+fi
 tree=$(git write-tree)
 if [ -n "$parent" ]; then
   if [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then

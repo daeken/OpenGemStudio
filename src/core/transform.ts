@@ -113,12 +113,15 @@ export function scaleOutline(
           angle: t.angle === 90 ? 90 : angle,
           offset,
           indices: [],
+          ...(t.named && { named: [] }),
           frosted: [],
         })
       }
       const group = groups.get(key)!
       const index = mod((Math.atan2(n[0], -n[1]) * gear) / TAU, gear)
       group.indices.push(round ? Math.round(index) : index)
+      const name = t.named?.find(([tooth]) => Math.abs(tooth - i) < 1e-8)?.[1]
+      if (name) group.named?.push([mod(round ? Math.round(index) : index, gear), name])
       if (t.frosted.includes(i)) group.frosted.push(round ? Math.round(index) : index)
     }
     for (const g of groups.values()) {

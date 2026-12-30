@@ -43,6 +43,7 @@ export const metrics = [
 
 type Metric = (typeof metrics)[number]['key']
 const allKeys = metrics.map((m) => m.key)
+const noKeys: Metric[] = []
 
 const plotSize = (small: boolean) =>
   small ? { l: 68, t: 47, r: 28, b: 70 } : { l: 47, t: 37, r: 20, b: 53 }
@@ -58,7 +59,7 @@ function paint(
   rows: TiltSample[],
   range: number,
   keys: Metric[],
-  table: boolean,
+  tableKeys: Metric[],
   index: number,
   caption: string,
   small: boolean,
@@ -107,10 +108,11 @@ function paint(
     line(px, t, px, h - b)
     c.setLineDash([])
   }
-  const filtered = metrics.filter((m) => keys.includes(m.key))
+  const filtered = metrics.filter((m) => keys.includes(m.key) || tableKeys.includes(m.key))
   filtered.forEach(({ key, color, label }, k) => {
     c.strokeStyle = c.fillStyle = color
-    for (const mode of table ? (['all', 'table'] as const) : (['all'] as const)) {
+    for (const mode of ['all', 'table'] as const) {
+      if (!(mode === 'all' ? keys : tableKeys).includes(key)) continue
       c.setLineDash(mode === 'table' ? [4, 4] : [])
       c.lineWidth = (mode === 'table' ? 1.3 : 2.1) * (small ? 1.4 : 1)
       c.lineJoin = 'round'
@@ -130,16 +132,25 @@ function paint(
       })
       c.stroke()
       c.setLineDash([])
-    }
-    if (rows[index]) {
-      c.beginPath()
-      c.arc(px, y(rows[index].all[key]), 3.1, 0, 2 * Math.PI)
-      c.fill()
+      if (rows[index]?.[mode].samples) {
+        c.beginPath()
+        c.arc(px, y(rows[index][mode][key]), 3.1, 0, 2 * Math.PI)
+        if (mode === 'all') c.fill()
+        else c.stroke()
+      }
     }
     const base = small ? 16 + (k * (w - 18)) / filtered.length : x(k / filtered.length)
     c.beginPath()
-    c.arc(base + 3, h - (small ? 19 : 13), small ? 5 : 3, 0, Math.PI * 2)
-    c.fill()
+    if (keys.includes(key)) {
+      c.arc(base + 3, h - (small ? 19 : 13), small ? 5 : 3, 0, Math.PI * 2)
+      c.fill()
+    }
+    if (tableKeys.includes(key)) {
+      c.setLineDash([3, 2])
+      c.lineWidth = 2
+      line(base - 2, h - (small ? 9 : 6), base + 9, h - (small ? 9 : 6))
+      c.setLineDash([])
+    }
     c.textAlign = 'left'
     c.fillText(small ? compactLabels[key] : label, base + (small ? 16 : 11), h - (small ? 13 : 9))
   })
@@ -151,7 +162,7 @@ interface PlotProps {
   index?: number
   setIndex?: (n: number) => void
   keys?: Metric[]
-  table?: boolean
+  tableKeys?: Metric[]
   caption?: string
   canvasRef?: React.RefObject<HTMLCanvasElement | null>
   error?: string
@@ -162,7 +173,7 @@ export function Plot({
   index = -1,
   setIndex,
   keys = allKeys,
-  table = false,
+  tableKeys = noKeys,
   caption = 'Projected light return',
   canvasRef,
   error,
@@ -180,8 +191,8 @@ export function Plot({
     return () => observer.disconnect()
   }, [ref])
   useLayoutEffect(() => {
-    if (ref.current) paint(ref.current, data, range, keys, table, index, caption, small)
-  }, [data, range, keys, index, caption, table, ref, small])
+    if (ref.current) paint(ref.current, data, range, keys, tableKeys, index, caption, small)
+  }, [data, range, keys, index, caption, tableKeys, ref, small])
   function scrub(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
     const { l, r } = plotSize(small)
@@ -225,7 +236,7 @@ export function Plot({
 
 export function TiltDialog({ ws }: ToolProps) {
   const { design: d, mesh } = ws
-  const { range, axis, table, keys, fine } = ws.tilt
+  const { range, axis, table, tableKeys, keys, fine } = ws.tilt
   const [index, setIndex] = useState(20)
   const [playing, setPlaying] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -354,7 +365,7 @@ export function TiltDialog({ ws }: ToolProps) {
             data={data}
             index={index}
             keys={keys}
-            table={table && !!mesh.table[0]}
+            tableKeys={table && mesh.table[0] ? tableKeys : noKeys}
             range={range}
             setIndex={set}
             canvasRef={canvas}
@@ -384,10 +395,37 @@ export function TiltDialog({ ws }: ToolProps) {
               type="checkbox"
               checked={table && !!mesh.table[0]}
               disabled={!mesh.table[0]}
-              onChange={() => ws.adjustTilt({ table: !table })}
+              onChange={() =>
+                ws.adjustTilt({ table: !table, tableKeys: tableKeys.length ? tableKeys : allKeys })
+              }
             />
             Overlay table-only results with dashed lines
           </label>
+          {table && !!mesh.table[0] && (
+            <div className="metrics table-metrics" role="group" aria-label="Table curves">
+              {metrics.map(({ key, color, label }) => (
+                <button
+                  key={key}
+                  aria-label={'Table ' + label}
+                  aria-pressed={tableKeys.includes(key)}
+                  disabled={tableKeys.length === 1 && tableKeys[0] === key}
+                  onClick={() =>
+                    ws.adjustTilt({
+                      tableKeys: tableKeys.includes(key)
+                        ? tableKeys.filter((k) => k !== key)
+                        : [...tableKeys, key],
+                    })
+                  }
+                >
+                  <i style={{ borderColor: color }} />
+                  <span>{label}</span>
+                  <strong>
+                    {data[index]?.table.samples ? data[index].table[key].toFixed(1) + '%' : '—'}
+                  </strong>
+                </button>
+              ))}
+            </div>
+          )}
           <p>
             Click or drag the graph to inspect an angle. Return counts unobstructed rays exiting
             above the horizon. Cosine weights those rays by exit angle. Window counts leakage.

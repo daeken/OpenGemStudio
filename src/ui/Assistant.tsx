@@ -14,7 +14,7 @@ import {
   SkipForward,
 } from 'lucide-react'
 import { crownView, pavilionView, studioView } from '../core/camera'
-import { indexLabel } from '../core/gear'
+import { indexLabel, indexSign } from '../core/gear'
 import { build } from '../core/mesh'
 import { IconButton, Range } from './controls'
 import { Dialog } from './controls'
@@ -145,7 +145,9 @@ export function AssistantDialog({ ws }: ToolProps) {
               <span>
                 Index
                 <strong>
-                  {facet === undefined || !active?.angle ? '—' : indexLabel(facet, d.gear)}
+                  {facet === undefined || !active?.angle
+                    ? '—'
+                    : indexLabel(indexSign(active, ws.prefs.gcs) * facet, d.gear)}
                 </strong>
               </span>
               <span>
@@ -242,7 +244,7 @@ export function AssistantDialog({ ws }: ToolProps) {
                   <span>{t.angle.toFixed(ws.prefs.precision)}°</span>
                   <span>{t.hidden ? 'Hidden' : t.side}</span>
                 </div>
-                <span>{indexList(t, d.gear)}</span>
+                <span>{indexList(t, d.gear, ws.prefs.gcs)}</span>
               </button>
               <div className="arrows">
                 <IconButton

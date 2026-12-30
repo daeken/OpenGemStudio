@@ -1,6 +1,6 @@
 import { triangles } from './mesh'
 import { cross, mul, sub, unit, type Vec } from './math'
-import type { Mesh } from './types'
+import type { Face, Mesh } from './types'
 
 export function filename(title: string) {
   return (
@@ -12,13 +12,37 @@ export function filename(title: string) {
   )
 }
 
+// A fan based at the first point can run through three almost coincident
+// meets. Choose the fan whose smallest projected triangle is largest.
+// Facet winding and shared boundary vertices are unchanged.
+function facetTriangles(face: Face) {
+  const p = face.points,
+    n = p.length
+  let best = 0,
+    score = -Infinity
+  for (let i = 0; i < n; i++) {
+    const a = p[i],
+      normal = face.normal
+    let min = Infinity
+    for (let j = 2; j < n; j++) {
+      const b = p[(i + j - 1) % n],
+        c = p[(i + j) % n]
+      const v = cross(sub(b, a), sub(c, a))
+      min = Math.min(min, v[0] * normal[0] + v[1] * normal[1] + v[2] * normal[2])
+      if (min <= score) break
+    }
+    if (min > score) {
+      score = min
+      best = i
+    }
+  }
+  return triangles(best ? { ...face, points: p.slice(best).concat(p.slice(0, best)) } : face)
+}
+
 export function exportMesh(mesh: Mesh, scale: number, format: 'obj' | 'stl' | 'dxf') {
-  // Quantize shared vertices consistently so adjacent faces remain welded
-  // after text serialization, including after long clipping sequences.
-  const point = (p: Vec) =>
-    mul(p, scale)
-      .map((x) => Number(x.toFixed(9)))
-      .join(' ')
+  // Keep round-trip precision for tiny facets. Shared vertices are the same
+  // objects in adjacent faces, so each copy uses the same decimal text.
+  const point = (p: Vec) => mul(p, scale).join(' ')
   const out: string[] = []
   if (format === 'obj') {
     const vertices = new Map<string, number>()
@@ -40,7 +64,7 @@ export function exportMesh(mesh: Mesh, scale: number, format: 'obj' | 'stl' | 'd
   } else if (format === 'stl') {
     out.push('solid Gem')
     for (const face of mesh.faces)
-      for (const [p, q, r] of triangles(face)) {
+      for (const [p, q, r] of facetTriangles(face)) {
         const n = unit(cross(sub(q, p), sub(r, p)))
         out.push(
           '  facet normal ' + n.join(' '),
@@ -69,7 +93,7 @@ export function exportMesh(mesh: Mesh, scale: number, format: 'obj' | 'stl' | 'd
       'ENTITIES',
     )
     for (const face of mesh.faces)
-      for (const [p, q, r] of triangles(face)) {
+      for (const [p, q, r] of facetTriangles(face)) {
         out.push('0', '3DFACE', '8', 'Gem')
         ;[p, q, r, r].forEach((v, i) =>
           point(v)

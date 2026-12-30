@@ -24,7 +24,8 @@ import { direction } from '../core/gear'
 import { diagramLabels } from '../core/annotations'
 import { edges, ROUGH } from '../core/mesh'
 import type { Scene } from '../core/render'
-import type { Face, Mesh, Style, View } from '../core/types'
+import type { Design, Face, Mesh, Style, View } from '../core/types'
+import { spectralFrame } from '../optics/render'
 import { renderFrame } from '../workers/pool'
 
 type Size = { width: number; height: number }
@@ -48,11 +49,9 @@ function RayCanvas({
   scene,
   small,
   moving = false,
-}: {
-  scene: Scene
-  small?: number
-  moving?: boolean
-}) {
+  spectral,
+  onSpectral,
+}: Pick<StoneProps, 'scene' | 'small' | 'moving' | 'spectral' | 'onSpectral'>) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const queue = useRef<{ scene: Scene; version: number } | null>(null)
   const busy = useRef(false)
@@ -85,13 +84,34 @@ function RayCanvas({
         busy.current = false
       }
     }
-    if (!small) {
+    if (spectral) onSpectral?.({ stage: moving ? 'Moving' : 'Rendering' })
+    if (!small || spectral) {
       queue.current = { scene, version }
       void drain()
     }
     const timer = setTimeout(
       () => {
-        if (moving && !small) return
+        if (moving && (!small || spectral)) return
+        if (spectral) {
+          const side = small
+            ? Math.min(small, 128)
+            : Math.max(160, Math.min(scene.render.resolution, 240))
+          const { signal } = controller
+          void spectralFrame(spectral, scene, side, small ? 6 : 10, signal)
+            .then(({ canvas: target, name }) => {
+              const el = canvas.current
+              if (!el || signal.aborted || version !== serial.current) return
+              el.width = el.height = side
+              el.getContext('2d')!.drawImage(target, 0, 0)
+              finished.current = version
+              setReady(true)
+              onSpectral?.({ stage: 'Ready', name })
+            })
+            .catch((error) => {
+              if (!signal.aborted) onSpectral?.({ stage: 'Fallback', name: String(error) })
+            })
+          return
+        }
         renderFrame(scene, small ?? scene.render.resolution, {
           signal: controller.signal,
           draft: !!small,
@@ -102,13 +122,13 @@ function RayCanvas({
             if (e.name !== 'AbortError') console.warn(e)
           })
       },
-      small ? 0 : 150,
+      spectral ? 280 : small ? 0 : 150,
     )
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [scene, small, moving])
+  }, [scene, small, moving, spectral, onSpectral])
   return (
     <canvas ref={canvas} className={'ray-canvas' + (ready ? ' ready' : '')} aria-hidden="true" />
   )
@@ -149,11 +169,13 @@ export function IndexRing({
   frame,
   radius,
   indices = [],
+  reversed = false,
 }: {
   gear: number
   frame: Frame
   radius: number
   indices?: number[]
+  reversed?: boolean
 }) {
   const interval =
     [16, 12, 10, 8, 6, 5, 4].find((n) => gear % n === 0 && n >= Math.min(8, gear)) ?? 0
@@ -172,7 +194,7 @@ export function IndexRing({
         {active && <circle cx={a[0]} cy={a[1]} r="6.8" />}
         {major && (
           <text x={label[0]} y={label[1]}>
-            {i || gear}
+            {i && reversed ? gear - i : i || gear}
           </text>
         )}
       </g>
@@ -197,6 +219,7 @@ export function Drawing({
   view,
   selected,
   ring = 0,
+  reversed = false,
   labels,
   mark,
   print = false,
@@ -205,6 +228,7 @@ export function Drawing({
   view: View
   selected?: string | null
   ring?: number
+  reversed?: boolean
   labels?: Map<string, string>
   mark?: number
   print?: boolean
@@ -221,7 +245,7 @@ export function Drawing({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {ring > 0 && <IndexRing gear={ring} frame={frame} radius={radius} />}
+      {ring > 0 && <IndexRing gear={ring} frame={frame} radius={radius} reversed={reversed} />}
       {visible.map((face, i) => (
         <polygon
           key={i}
@@ -255,8 +279,11 @@ export function Drawing({
   )
 }
 
+export type SpectralState = { stage: 'Moving' | 'Rendering' | 'Ready' | 'Fallback'; name?: string }
 export interface StoneProps {
   scene: Scene
+  spectral?: Design
+  onSpectral?: (state: SpectralState) => void
   mode?: Style
   className?: string
   size?: number
@@ -279,6 +306,8 @@ export interface StoneProps {
 
 export function Stone({
   scene,
+  spectral,
+  onSpectral,
   mode = 'Render',
   className = '',
   size,
@@ -349,7 +378,15 @@ export function Stone({
       style={style}
       data-style={mode}
     >
-      {render && <RayCanvas scene={scene} small={small} moving={moving} />}
+      {render && (
+        <RayCanvas
+          scene={scene}
+          small={small}
+          moving={moving}
+          spectral={spectral}
+          onSpectral={onSpectral}
+        />
+      )}
       <svg viewBox="0 0 1000 1000" className="geometry" strokeLinejoin="round" aria-hidden="true">
         <defs>
           <pattern id={pattern} width="9" height="9" patternUnits="userSpaceOnUse">
@@ -560,15 +597,12 @@ export function useOrbit(
 
 export function Preview({
   scene,
+  spectral,
+  onSpectral,
   size = 300,
   small,
   mode = 'Render',
-}: {
-  scene: Scene
-  size?: number
-  small?: number
-  mode?: Style
-}) {
+}: Pick<StoneProps, 'scene' | 'size' | 'small' | 'mode' | 'spectral' | 'onSpectral'>) {
   const [view, setView] = useState(scene.view)
   useLayoutEffect(() => setView(scene.view), [scene.view])
   const { moving, events } = useOrbit(view, setView)
@@ -583,7 +617,14 @@ export function Preview({
       {...events}
       onDoubleClick={() => setView(scene.view)}
     >
-      <Stone scene={current} small={small} mode={mode} moving={moving} />
+      <Stone
+        scene={current}
+        small={small}
+        mode={mode}
+        moving={moving}
+        spectral={spectral}
+        onSpectral={onSpectral}
+      />
     </div>
   )
 }

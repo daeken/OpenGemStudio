@@ -547,7 +547,7 @@ export function Dialog({
           {icon}
           {title}
         </h2>
-        <IconButton title="Close" onClick={onClose}>
+        <IconButton title={'Close ' + title} onClick={onClose}>
           <X />
         </IconButton>
       </div>

@@ -2,6 +2,8 @@ import {
   direction,
   generateIndices,
   inferPattern,
+  indicated,
+  indexSign,
   indexInput,
   uniqueIndices,
   normalize,
@@ -38,11 +40,12 @@ export function uncut(design: Design, id: string | null) {
   return build({ ...design, tiers: design.tiers.filter((t) => t.id !== id) })!
 }
 
-export function cutSetup(design: Design, tier?: Tier, carry?: Cut): Cut {
+export function cutSetup(design: Design, tier?: Tier, carry?: Cut, gcs = false): Cut {
   const gear = design.gear
-  const found = tier ? inferPattern(tier.indices, gear) : null
+  const shown = tier ? indicated(tier, gear, tier.indices, gcs) : []
+  const found = tier ? inferPattern(shown, gear) : null
   const pattern = found || {
-    base: tier?.indices[0] ?? carry?.base ?? 0,
+    base: shown[0] ?? carry?.base ?? 0,
     symmetry: carry?.symmetry ?? Math.min(8, gear),
     mirror: carry?.mirror ?? 0,
     round: carry?.round ?? false,
@@ -50,7 +53,7 @@ export function cutSetup(design: Design, tier?: Tier, carry?: Cut): Cut {
   let depth = 0
   if (tier) {
     const base = uncut(design, tier.id)
-    const primary = found ? found.base + found.mirror : tier.indices[0]
+    const primary = indexSign(tier, gcs) * (found ? found.base + found.mirror : shown[0])
     const normals = [primary, ...tier.indices].map((i) => direction(i, gear, tier.angle, tier.side))
     depth = travel(base, normals).depth(tier.offset)
   }
@@ -62,7 +65,7 @@ export function cutSetup(design: Design, tier?: Tier, carry?: Cut): Cut {
     depth,
     dirty: false,
     manual: tier ? !found : !!carry?.manual,
-    input: tier ? indexInput(tier.indices, gear) : (carry?.input ?? ''),
+    input: tier ? indexInput(shown, gear) : (carry?.input ?? ''),
     label: tier?.label ?? '',
     note: tier?.note ?? '',
     locks: [],
@@ -91,19 +94,22 @@ export function remapDraft(cut: Cut, from: number, to: number, round: boolean): 
   return { ...fallback, manual: true, input: indexInput(positions, to, primary) }
 }
 
-export function solve(design: Design, cut: Cut, base: Mesh) {
+export function solve(design: Design, cut: Cut, base: Mesh, gcs = false) {
   const { gear } = design
   const { manual, side, locks } = cut
   const raw = manual ? parseIndices(cut.input, gear) : generateIndices(gear, cut)
   const first = manual ? Number(cut.input.trim().split(/[\s,\-–/]+/)[0]) : cut.base + cut.mirror
-  const primary = normalize(
+  const sign = indexSign(cut, gcs)
+  const displayPrimary = normalize(
     Number.isFinite(first) ? (cut.round && !manual ? Math.round(first) : first) : 0,
     gear,
   )
+  const primary = normalize(sign * displayPrimary, gear)
   const lockedAngle =
     locks.length === 2 ? meetAngle(locks[0], locks[1], primary, gear, side, cut.angle) : cut.angle
   const angle = lockedAngle ?? cut.angle
-  const indices = angle === 0 ? [0] : raw
+  const displayIndices = angle === 0 ? [0] : raw
+  const indices = indicated(cut, gear, displayIndices, gcs)
   const n = direction(primary, gear, angle, side)
   const normals = [
     n,
@@ -120,7 +126,9 @@ export function solve(design: Design, cut: Cut, base: Mesh) {
     old && old.frosted.length < old.indices.length
       ? old.frosted.filter((x) => indices.some((i) => approx(i, x)))
       : []
+  const named = old?.named?.filter(([i]) => indices.some((x) => approx(i, x)))
   const tier: Tier = {
+    ...(old && old.label === cut.label.trim() && named?.length && { named }),
     id: cut.id ?? '$new',
     label: cut.label.trim() || tierLabel(design.tiers, side, angle),
     side,
@@ -145,6 +153,27 @@ export function solve(design: Design, cut: Cut, base: Mesh) {
     tiers.reduce((n, t) => n + t.indices.length, 0) > limits.planes
   )
     error = 'The project has reached the facet or tier limit.'
+  const mergeInto =
+    !old &&
+    !tier.hidden &&
+    tier.angle > 0 &&
+    design.tiers.find(
+      (t) =>
+        !t.hidden &&
+        t.side === tier.side &&
+        t.preform === tier.preform &&
+        approx(t.angle, tier.angle) &&
+        approx(t.offset, tier.offset) &&
+        (!cut.label.trim() || tier.label === t.label) &&
+        (!t.note || !tier.note || t.note === tier.note) &&
+        // Never silently change a shared facet's finish.
+        tier.indices.every(
+          (i) =>
+            !t.indices.some((x) => approx(x, i)) ||
+            t.frosted.some((x) => approx(x, i)) === tier.frosted.some((x) => approx(x, i)),
+        ) &&
+        uniqueIndices([...t.indices, ...tier.indices], gear).length <= limits.gear,
+    )
   const candidate = { ...design, tiers }
   const mesh = error ? null : build(candidate)
   if (!error && !mesh) error = 'This cut removes the entire stone. Reduce the depth.'
@@ -153,10 +182,14 @@ export function solve(design: Design, cut: Cut, base: Mesh) {
   const count = mesh?.faces.filter((f) => f.tier === tier.id).length ?? 0
   return {
     candidate,
+    mergeInto,
     mesh,
     angle,
     indices,
     primary,
+    sign,
+    displayIndices,
+    displayPrimary,
     normal: n,
     offset,
     path,
@@ -172,12 +205,25 @@ export function solve(design: Design, cut: Cut, base: Mesh) {
 
 export type Solution = ReturnType<typeof solve>
 
-export function commitCut(solution: Solution) {
+export function commitCut(solution: Solution, merge = true) {
   if (solution.error) throw new Error(solution.error)
-  const { candidate, tier } = solution
+  const { candidate, tier, mergeInto } = solution
+  if (merge && mergeInto) {
+    const combined: Tier = {
+      ...mergeInto,
+      indices: uniqueIndices([...mergeInto.indices, ...tier.indices], candidate.gear),
+      frosted: uniqueIndices([...mergeInto.frosted, ...tier.frosted], candidate.gear),
+      note: mergeInto.note || tier.note,
+    }
+    const tiers = candidate.tiers
+      .filter((t) => t !== tier)
+      .map((t) => (t === mergeInto ? combined : t))
+    return { design: { ...candidate, tiers }, id: combined.id, merged: true }
+  }
   const id = tier.id === '$new' ? newId() : tier.id
   return {
     design: { ...candidate, tiers: candidate.tiers.map((t) => (t === tier ? { ...tier, id } : t)) },
     id,
+    merged: false,
   }
 }

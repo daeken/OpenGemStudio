@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Grid2X2, RefreshCcw, ScanSearch } from 'lucide-react'
+import { Grid2X2, RefreshCcw, ScanSearch, Rainbow } from 'lucide-react'
 import { crownView } from '../core/camera'
 import { availableLights } from '../core/designs'
 import { clamp, clean } from '../core/math'
@@ -7,10 +7,15 @@ import { tiltView } from '../core/performance'
 import { tangentVariant } from '../core/transform'
 import OptimizeWorker from '../workers/optimize.worker?worker&inline'
 import type { GridJob, Thumb, Trial } from '../workers/optimize.worker'
-import type { Lighting } from '../core/types'
+import type { Lighting, Spectrum } from '../core/types'
+import { download, filename } from '../core/export'
+import { opticalCatalog } from '../optics/render'
+import { opticsModule } from '../optics/module'
+import { defaultSpectrum } from '../optics/scene'
+import { measures, OpticalReadings } from './OpticalReadings'
 import { Actions, Dialog, Field, Numeric, Select } from './controls'
 import type { ToolProps } from './Projects'
-import { Preview } from './Stone'
+import { Preview, type SpectralState } from './Stone'
 import { Plot, useSweep } from './Tilt'
 
 const sequence = (a: number, b: number, n: number) =>
@@ -70,60 +75,153 @@ function Thumbnail({ image }: { image?: ImageData | null }) {
   )
 }
 
+interface GridResult {
+  job: GridJob
+  frames: Record<number, Thumb>
+  spectrum?: Spectrum
+  error: string
+}
+
 function useThumbnails(job: GridJob) {
-  const [state, setState] = useState<{
-    job: GridJob
-    images: Record<number, ImageData | null>
-    error: string
-  }>()
+  const [state, setState] = useState<GridResult>()
   useEffect(() => {
     const workers: Worker[] = []
     let active = true
     const stop = () => {
       active = false
-      workers.forEach((w) => w.terminate())
+      for (const worker of workers) worker.terminate()
     }
-    const fail = () => {
+    const fail = (
+      error = 'Could not start the preview grid. The selected ratios can still be inspected.',
+    ) => {
       if (!active) return
       stop()
-      setState({
-        job,
-        images: {},
-        error: 'Could not start the preview grid. The selected ratios can still be inspected.',
-      })
+      setState({ job, frames: {}, error })
     }
     // Slider moves and refinements cancel the old grid before starting another.
     // Render the center first, then expand in rings around it.
-    const timer = setTimeout(() => {
+    async function run() {
       const half = (Math.sqrt(job.trials.length) - 1) / 2
       const distance = (t: Trial) => Math.hypot(t.x - half, t.y - half)
       const cells = [...job.trials].sort((a, b) => distance(a) - distance(b))
-      const n = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
-      try {
-        for (let i = 0; i < n; i++) {
-          const worker = new OptimizeWorker()
-          workers.push(worker)
-          worker.onmessage = ({ data }: MessageEvent<Thumb>) => {
-            if (!active) return
-            setState((old) => ({
-              job,
-              images: { ...(old?.job === job ? old.images : {}), [data.id]: data.image },
-              error: '',
-            }))
-          }
-          worker.onerror = fail
-          worker.postMessage({ ...job, trials: cells.filter((_, j) => j % n === i) })
+      const n = Math.min(job.samples ? 3 : 2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
+      let module: WebAssembly.Module | undefined, spectrum: Spectrum | undefined
+      if (job.samples) {
+        const catalog = await opticalCatalog()
+        module = await opticsModule()
+        if (!active) return
+        const saved = job.design.spectrum ?? defaultSpectrum(job.design, catalog)
+        const preset = catalog.materials.find((m) => m.name === saved.preset)
+        spectrum = {
+          ...saved,
+          orientation:
+            preset && preset.kind !== 'Isotropic'
+              ? (saved.orientation ?? preset.orientation)
+              : null,
         }
-      } catch {
-        fail()
+        setState({ job, frames: {}, spectrum, error: '' })
       }
-    }, 75)
+      for (let i = 0; i < n; i++) {
+        const worker = new OptimizeWorker()
+        workers.push(worker)
+        const trials = cells.filter((_, j) => j % n === i)
+        let left = trials.length
+        worker.onmessage = ({ data }: MessageEvent<Thumb>) => {
+          if (!active) return
+          if (data.error) {
+            fail(data.error)
+            return
+          }
+          setState((old) => ({
+            job,
+            spectrum,
+            frames: { ...(old?.job === job ? old.frames : {}), [data.id]: data },
+            error: '',
+          }))
+          if (!--left) worker.terminate()
+        }
+        worker.onerror = () => fail()
+        worker.onmessageerror = () => fail()
+        worker.postMessage({
+          ...job,
+          trials,
+          module,
+          spectrum: spectrum
+            ? { ...spectrum, orientation: job.design.spectrum?.orientation ?? null }
+            : undefined,
+        })
+      }
+    }
+    const timer = setTimeout(
+      () => void run().catch((e) => fail(e instanceof Error ? e.message : undefined)),
+      job.samples ? 220 : 75,
+    )
     return () => {
       clearTimeout(timer)
       stop()
     }
   }, [job])
-  return state?.job === job ? state : { images: {} as Record<number, ImageData | null>, error: '' }
+  return state?.job === job ? state : ({ job, frames: {}, error: '' } as GridResult)
+}
+
+function gridReport({ job, frames, spectrum }: GridResult) {
+  if (!spectrum) return
+  const rows: (string | number)[][] = [
+    [
+      'pavilion_pct',
+      'crown_pct',
+      'material',
+      'light',
+      'width_mm',
+      'axis_tilt_deg',
+      'axis_azimuth_deg',
+      'axis_roll_deg',
+      'strength',
+      'exposure_ev',
+      'light_yaw_deg',
+      'light_pitch_deg',
+      'brilliance_pct',
+      'window_pct',
+      'extinction_pct',
+      'fire_index',
+      'scintillation_pct',
+      'doubling_arcmin',
+      'red_pct',
+      'green_pct',
+      'blue_pct',
+      'leak_pct',
+      'lost_pct',
+      'contrast',
+      'status',
+    ],
+  ]
+  for (const { id, px, cy } of job.trials) {
+    const { metrics: m, widthMm, image } = frames[id]
+    rows.push([
+      px,
+      cy,
+      spectrum.preset || 'Project',
+      spectrum.lighting,
+      widthMm ?? '',
+      ...(spectrum.orientation ?? ['', '', '']),
+      spectrum.strength,
+      spectrum.exposure,
+      spectrum.lightYaw,
+      spectrum.lightPitch,
+      ...measures.map(([k]) => m?.[k] ?? ''),
+      ...(m?.aset ?? Array(6).fill('')),
+      m ? 'Measured' : image ? 'No reading' : 'No solid',
+    ])
+  }
+  download(
+    filename(job.design.title) + '-optimizer.csv',
+    rows
+      .map((r) =>
+        r.map((v) => (typeof v === 'string' ? '"' + v.replaceAll('"', '""') + '"' : v)).join(','),
+      )
+      .join('\r\n') + '\r\n',
+    'text/csv;charset=utf-8',
+  )
 }
 
 export function OptimizerDialog({ ws }: ToolProps) {
@@ -135,6 +233,10 @@ export function OptimizerDialog({ ws }: ToolProps) {
   const [ri, setRi] = useState(d.material.ri)
   const [lighting, setLighting] = useState<Lighting>(d.render.lighting)
   const [saveLight, setSave] = useState(false)
+  const [spectral, setSpectral] = useState(ws.liveOptics)
+  const [status, report] = useState<SpectralState>({ stage: 'Rendering' })
+  const [overlay, setOverlay] = useState('Image only')
+  const measure = spectral ? measures.find(([, label]) => label === overlay) : undefined
   const [drag, setDrag] = useState<{ x: number; y: number; toX: number; toY: number } | null>(null)
   const p = useMemo(() => sequence(pRange[0], pRange[1], n), [pRange, n])
   const c = useMemo(() => sequence(cRange[1], cRange[0], n), [cRange, n])
@@ -145,10 +247,18 @@ export function OptimizerDialog({ ws }: ToolProps) {
     [c, p, n],
   )
   const job = useMemo(
-    () => ({ design: { ...d, material, render }, mesh, trials: cells, width: Math.round(520 / n) }),
-    [d, material, render, mesh, cells, n],
+    () => ({
+      design: spectral ? d : { ...d, material, render },
+      mesh,
+      trials: cells,
+      width: spectral ? Math.min(96, Math.round(425 / n)) : Math.round(520 / n),
+      samples: spectral ? 6 : undefined,
+    }),
+    [d, material, render, mesh, cells, n, spectral],
   )
-  const { images, error: gridError } = useThumbnails(job)
+  const result = useThumbnails(job)
+  const { frames, error: gridError, spectrum } = result
+  const finished = Object.keys(frames).length
   const [x, y] = position
   const current = cells[y * n + x]
   const variant = useMemo(
@@ -156,12 +266,17 @@ export function OptimizerDialog({ ws }: ToolProps) {
     [current, d, mesh],
   )
   const selected = useMemo(
-    () => ({ mesh: variant.mesh ?? mesh, render, material, view: crownView }),
-    [variant, mesh, render, material],
+    () => ({
+      mesh: variant.mesh ?? mesh,
+      render: spectral ? d.render : render,
+      material: spectral ? d.material : material,
+      view: crownView,
+    }),
+    [variant, mesh, render, material, spectral, d],
   )
   const cell = { ...current, next: variant.design, scene: variant.mesh ? selected : null }
-  const { range, axis, keys, table, fine } = ws.tilt
-  const { data, error } = useSweep(cell.scene, range, axis, fine ? 128 : 64, 21)
+  const { range, axis, keys, table, tableKeys, fine } = ws.tilt
+  const { data, error } = useSweep(spectral ? null : cell.scene, range, axis, fine ? 128 : 64, 21)
   const [index, setIndex] = useState(10)
   const angle = clean((range * (index - 10)) / 10, 2)
   const stats = data[index]?.all
@@ -225,7 +340,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
             cancel={ws.close}
             disabled={!cell.scene}
             apply={() => {
-              const next = saveLight ? { ...cell.next, material, render } : cell.next
+              const next = saveLight && !spectral ? { ...cell.next, material, render } : cell.next
               if (ws.change(next)) ws.close()
             }}
           />
@@ -237,6 +352,17 @@ export function OptimizerDialog({ ws }: ToolProps) {
           <div className="opt-axes">
             <span>Crown ↓</span>
             <span>Pavilion →</span>
+            <button
+              type="button"
+              aria-pressed={spectral}
+              className="btn opt-optics"
+              aria-label="Pleochroma optimizer"
+              title="Compare with Pleochroma optics"
+              onClick={() => setSpectral(!spectral)}
+            >
+              <Rainbow />
+              <span>Pleochroma</span>
+            </button>
             <Select
               label="Grid divisions"
               value={n + ' × ' + n}
@@ -279,6 +405,9 @@ export function OptimizerDialog({ ws }: ToolProps) {
               {cells.map((cell, i) => {
                 const name =
                   'Pavilion ' + clean(cell.px, 2) + '% · Crown ' + clean(cell.cy, 2) + '%'
+                const frame = frames[i]
+                const reading =
+                  measure && frame?.metrics ? frame.metrics[measure[0]].toFixed(1) + measure[2] : ''
                 const inRange =
                   !!drag &&
                   (cell.x - drag.x) * (cell.x - drag.toX) <= 0 &&
@@ -286,16 +415,22 @@ export function OptimizerDialog({ ws }: ToolProps) {
                 return (
                   <button
                     key={i}
-                    disabled={images[i] === null}
+                    disabled={frame?.image === null}
                     aria-pressed={x === cell.x && y === cell.y}
                     className={inRange ? 'in-range' : ''}
-                    title={name}
+                    title={reading && measure ? name + ' · ' + measure[1] + ' ' + reading : name}
+                    aria-description={reading && measure ? measure[1] + ' ' + reading : undefined}
                     aria-label={name}
                     onClick={(e) => {
                       if (e.detail === 0) setPos([cell.x, cell.y])
                     }}
                   >
-                    <Thumbnail image={images[i]} />
+                    <Thumbnail image={frame?.image} />
+                    {reading && (
+                      <span className="opt-number" aria-hidden="true">
+                        {reading}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -307,15 +442,23 @@ export function OptimizerDialog({ ws }: ToolProps) {
             </p>
           )}
           <p>
-            Ratios are percentages of the original slopes. Pick a stone or drag across a region to
-            narrow the grid. Drag the graph to tilt the selected cut. Adjust the axis and range in
-            Tilt performance.
+            Ratios scale the original slopes. Select a cut or drag to narrow the grid.{' '}
+            {spectral
+              ? 'Set material and light in Pleochroma optics. Readings stay face-up as you rotate the preview.'
+              : 'Drag the graph to tilt the selected cut. Set the axis and range in Tilt performance.'}
           </p>
         </div>
         <div className="stack opt-controls">
           <div className="opt-current">
             <div className="preview-stage">
-              {cell.scene && <Preview scene={tilted} size={144} />}
+              {cell.scene && (
+                <Preview
+                  scene={spectral ? selected : tilted}
+                  size={144}
+                  spectral={spectral ? variant.design : undefined}
+                  onSpectral={report}
+                />
+              )}
             </div>
             <div className="stack">
               <div className="row">
@@ -336,54 +479,108 @@ export function OptimizerDialog({ ws }: ToolProps) {
               </button>
             </div>
           </div>
-          <Plot
-            data={data}
-            range={range}
-            keys={keys}
-            table={table && !!selected.mesh.table[0]}
-            index={index}
-            setIndex={setIndex}
-            caption={'Tilt ' + axis + ' · selected ratios'}
-            error={!cell.scene ? 'These ratios remove the entire stone.' : error}
-          />
-          <div className="opt-readout">
-            <button type="button" onClick={() => setIndex(10)} title="Reset tilt to zero">
-              Tilt {angle}°
-            </button>
-            <span>
-              Return <b>{stats ? stats.iso.toFixed(1) + '%' : '—'}</b>
-            </span>
-            <span>
-              Window <b>{stats ? stats.window.toFixed(1) + '%' : '—'}</b>
-            </span>
-          </div>
+          {spectral ? (
+            <>
+              <OpticalReadings
+                metrics={frames[current.id]?.metrics}
+                caption="Face-up estimates"
+                title="Download grid CSV"
+                save={spectrum && finished === cells.length ? () => gridReport(result) : undefined}
+              />
+              {!cell.scene ? (
+                <p className="warning">These ratios remove the entire stone.</p>
+              ) : status.stage === 'Fallback' ? (
+                <p className="warning" title={status.name}>
+                  The larger preview is using the fast renderer.
+                </p>
+              ) : frames[current.id]?.image && !frames[current.id].metrics ? (
+                <p className="warning">No measurable optical result.</p>
+              ) : null}
+              <div className="row opt-overlay">
+                <span>Grid labels</span>
+                <Select
+                  label="Grid labels"
+                  value={overlay}
+                  options={['Image only', ...measures.map(([, label]) => label)]}
+                  onChange={setOverlay}
+                />
+                <span role="status">
+                  {finished} / {cells.length}
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <Plot
+                data={data}
+                range={range}
+                keys={keys}
+                tableKeys={table && selected.mesh.table[0] ? tableKeys : undefined}
+                index={index}
+                setIndex={setIndex}
+                caption={'Tilt ' + axis + ' · selected ratios'}
+                error={!cell.scene ? 'These ratios remove the entire stone.' : error}
+              />
+              <div className="opt-readout">
+                <button type="button" onClick={() => setIndex(10)} title="Reset tilt to zero">
+                  Tilt {angle}°
+                </button>
+                <span>
+                  Return <b>{stats ? stats.iso.toFixed(1) + '%' : '—'}</b>
+                </span>
+                <span>
+                  Window <b>{stats ? stats.window.toFixed(1) + '%' : '—'}</b>
+                </span>
+              </div>
+            </>
+          )}
           <Bounds label="Pavilion" range={pRange} onChange={setP} />
           <Bounds label="Crown" range={cRange} onChange={setC} />
-          <div className="two-fields">
-            <Field label="Refractive index">
-              <Numeric
-                label="Preview RI"
-                value={ri}
-                min={1.001}
-                max={4}
-                step={0.001}
-                digits={4}
-                onChange={setRi}
-              />
-            </Field>
-            <Field label="Lighting">
-              <Select
-                label="Preview lighting"
-                options={availableLights(d.render)}
-                value={lighting}
-                onChange={(v) => setLighting(v as Lighting)}
-              />
-            </Field>
-          </div>
-          <label>
-            <input type="checkbox" checked={saveLight} onChange={() => setSave(!saveLight)} />
-            Also apply RI and lighting
-          </label>
+          {spectral ? (
+            <div className="opt-caption">
+              {spectrum && (
+                <>
+                  <strong>
+                    {spectrum.preset || 'Project material'} · {spectrum.lighting}
+                  </strong>
+                  {spectrum.orientation && (
+                    <span>
+                      Axis {spectrum.orientation.map((value) => clean(value, 1) + '°').join(' / ')}{' '}
+                      · {clean(spectrum.strength, 2)}×
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="two-fields">
+                <Field label="Refractive index">
+                  <Numeric
+                    label="Preview RI"
+                    value={ri}
+                    min={1.001}
+                    max={4}
+                    step={0.001}
+                    digits={4}
+                    onChange={setRi}
+                  />
+                </Field>
+                <Field label="Lighting">
+                  <Select
+                    label="Preview lighting"
+                    options={availableLights(d.render)}
+                    value={lighting}
+                    onChange={(v) => setLighting(v as Lighting)}
+                  />
+                </Field>
+              </div>
+              <label>
+                <input type="checkbox" checked={saveLight} onChange={() => setSave(!saveLight)} />
+                Also apply RI and lighting
+              </label>
+            </>
+          )}
         </div>
       </div>
     </Dialog>

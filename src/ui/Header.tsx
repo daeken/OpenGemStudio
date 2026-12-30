@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   Check,
   CheckCheck,
+  Columns2,
   ChevronDown,
   CircleHelp,
   CirclePlay,
@@ -27,6 +28,11 @@ import {
   Info,
   Layers3,
   Library,
+  FolderSearch,
+  FolderSync,
+  FileOutput,
+  FilePenLine,
+  Rainbow,
   Lightbulb,
   Menu as Bars,
   Move3D,
@@ -46,6 +52,8 @@ import {
   Undo2,
   Video,
 } from 'lucide-react'
+import { picker } from '../exchange/files'
+import { projectTypes } from '../exchange/read'
 import { carats } from '../core/mesh'
 import { IconButton, Menu, type MenuItems } from './controls'
 import type { Workspace } from './workspace'
@@ -74,9 +82,17 @@ export function Header({ ws }: { ws: Workspace }) {
       action: () => open('new'),
     },
     { label: 'Open project…', shortcut: command + 'O', icon: <FolderOpen />, action: browse },
+    { label: 'Browse folder…', icon: <FolderSearch />, action: () => ws.browseFiles() },
     { label: 'Design library', icon: <Library />, action: () => open('library') },
+    ...(picker.showOpenFilePicker && picker.showSaveFilePicker
+      ? [{ label: 'Link local file…', icon: <FolderSync />, action: ws.linkProject }]
+      : []),
     null,
     { label: 'Save project…', shortcut: command + 'S', icon: <Save />, action: save },
+    ...(picker.showSaveFilePicker
+      ? [{ label: 'Save as…', icon: <FilePenLine />, action: () => ws.saveLocal(true) }]
+      : []),
+    { label: 'Export design…', icon: <FileOutput />, action: () => ws.exportDesign(ws.exchange) },
     { label: 'Make a copy', icon: <Copy />, action: () => ws.duplicate(design) },
     { label: 'Design details', icon: <Pencil />, action: () => open('info') },
     { label: 'Cutting instructions', icon: <ClipboardList />, action: () => open('instructions') },
@@ -143,6 +159,16 @@ export function Header({ ws }: { ws: Workspace }) {
       action: () => ws.setShowRing(!ws.showRing),
     },
     {
+      label: 'Split design and render',
+      icon: ws.split ? <Check /> : <Columns2 />,
+      action: () => ws.setSplit(!ws.split),
+    },
+    {
+      label: 'Pleochroma preview',
+      icon: ws.liveOptics ? <Check /> : <Rainbow />,
+      action: () => ws.setLiveOptics(!ws.liveOptics),
+    },
+    {
       label: 'Render inset',
       icon: ws.showInset ? <Check /> : <Gem />,
       action: () => ws.setShowInset(!ws.showInset),
@@ -167,6 +193,7 @@ export function Header({ ws }: { ws: Workspace }) {
     },
     { label: 'Size and yield', icon: <Calculator />, action: () => open('yield') },
     { label: 'Tilt performance', icon: <ChartNoAxesCombined />, action: () => open('tilt') },
+    { label: 'Pleochroma optics', icon: <Rainbow />, action: () => open('spectral') },
     {
       label: 'Manual optimizer',
       icon: <Grid2X2 />,
@@ -196,7 +223,10 @@ export function Header({ ws }: { ws: Workspace }) {
     })
   }
   const exportItems: MenuItems = [
-    { label: 'Project · OGS', icon: <FileJson />, action: save },
+    { label: 'Project · OGS', icon: <FileJson />, action: ws.downloadProject },
+    { label: 'Gem Cut Studio · GCS', icon: <Gem />, action: () => ws.exportDesign('gcs') },
+    { label: 'GemCad · ASC / GEM', icon: <FileOutput />, action: () => ws.exportDesign('asc') },
+    { label: 'Pleochroma · PSDD', icon: <Rainbow />, action: () => ws.exportDesign('psdd') },
     { label: 'Cutting sheet · PDF', icon: <Printer />, action: () => open('instructions') },
     null,
     { label: 'Rendered image · PNG', icon: <Image />, action: () => ws.exportAs('Image') },
@@ -343,11 +373,13 @@ export function Header({ ws }: { ws: Workspace }) {
         ref={file}
         type="file"
         hidden
-        accept=".ogs,.json,application/json"
+        accept={projectTypes + ',.json,application/json,.dbf,.sto,.zip,.png,.thb,.wmf'}
+        multiple
         aria-label="Open project file"
         onChange={(e) => {
-          const chosen = e.currentTarget.files?.[0]
-          if (chosen) void loadFile(chosen)
+          const chosen = Array.from(e.currentTarget.files || [])
+          if (chosen.length > 1) ws.browseFiles(chosen)
+          else if (chosen[0]) void loadFile(chosen[0])
           e.currentTarget.value = ''
         }}
       />
@@ -360,9 +392,31 @@ export function Status({ ws }: { ws: Workspace }) {
   const [w, l, h] = live.size.map((v) => (v * design.scale).toFixed(2))
   return (
     <footer className="status">
-      <div className={'save-state ' + (cut.dirty || !ws.stored ? 'unsaved' : '')}>
-        {cut.dirty ? <History /> : ws.stored ? <CheckCheck /> : <CloudOff />}
-        {cut.dirty ? 'Cut preview' : ws.stored ? 'Saved locally' : 'Download to save'}
+      <div
+        title={ws.diskFile?.handle.name}
+        className={
+          'save-state ' +
+          (cut.dirty || ws.diskDirty || (!ws.stored && !ws.diskFile) ? 'unsaved' : '')
+        }
+      >
+        {cut.dirty || ws.diskDirty ? (
+          <History />
+        ) : ws.diskFile ? (
+          <FolderSync />
+        ) : ws.stored ? (
+          <CheckCheck />
+        ) : (
+          <CloudOff />
+        )}
+        {cut.dirty
+          ? 'Cut preview'
+          : ws.diskDirty
+            ? 'Save to file'
+            : ws.diskFile
+              ? 'Saved to file'
+              : ws.stored
+                ? 'Saved locally'
+                : 'Download to save'}
       </div>
       <button title="View instructions" onClick={() => ws.open('instructions')}>
         <Shapes />

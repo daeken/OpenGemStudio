@@ -10,6 +10,22 @@ export const indexLabel = (index: number, gear: number) => {
   const value = clean(normalize(index, gear), 4)
   return String(value || gear).padStart(2, '0')
 }
+// The model stores one face-up azimuth. GCS numbers from the other
+// direction at and below the girdle. Negation is its own inverse.
+export const indexSign = (t: Pick<Tier, 'side' | 'angle'>, gcs = false) =>
+  gcs && (t.side === 'Pavilion' || t.angle === 90) ? -1 : 1
+export const indicated = (
+  t: Pick<Tier, 'side' | 'angle'>,
+  gear: number,
+  positions: number[],
+  gcs = false,
+) =>
+  indexSign(t, gcs) < 0
+    ? uniqueIndices(
+        positions.map((n) => -n),
+        gear,
+      )
+    : positions
 export const uniqueIndices = (values: number[], gear: number) =>
   values
     .map((i) => normalize(i, gear))
@@ -106,6 +122,9 @@ export function mapIndices(tier: Tier, gear: number, fn: (i: number) => number):
     ...tier,
     indices: uniqueIndices(tier.indices.map(fn), gear),
     frosted: uniqueIndices(tier.frosted.map(fn), gear),
+    ...(tier.named && {
+      named: tier.named.map(([i, name]): [number, string] => [normalize(fn(i), gear), name]),
+    }),
   }
 }
 export function remap(design: Design, gear: number, round = false): Design {

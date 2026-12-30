@@ -1,11 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { SheetStyle } from '../core/sheet'
 import { studioView } from '../core/camera'
 import { commitCut, cutSetup, newId, remapDraft, solve, uncut, type Cut } from '../core/cut'
 import { examples } from '../core/designs'
 import { download, filename } from '../core/export'
 import { build } from '../core/mesh'
 import { defaultTilt, type TiltSettings } from '../core/performance'
-import { deserialize, limits, parseDesign, serialize } from '../core/project'
+import { parseDesign, serialize } from '../core/project'
+import {
+  openOne,
+  picker,
+  projectFilter,
+  gcsFilter,
+  writeLinked,
+  type DocumentLink,
+} from '../exchange/files'
+import { attachLight, type LightFiles } from '../exchange/lighting'
+import { applyCatalog, type CatalogRow } from '../exchange/catalog'
+import { fileKind, type Opened, type ExchangeFormat } from '../exchange/read'
 import type { Design, Face, Style, Tier, View } from '../core/types'
 
 const key = 'ogs.workspace.v1'
@@ -25,6 +37,9 @@ export type Tool =
   | 'paths'
   | 'instructions'
   | 'export'
+  | 'exchange'
+  | 'folder'
+  | 'spectral'
   | 'help'
   | 'about'
   | 'tier'
@@ -40,13 +55,17 @@ interface Settings {
   accent: string
   gear: number
   precision: number
-  print: 'Illustrated' | 'Compact'
+  merge: boolean
+  gcs: boolean
+  print: SheetStyle
 }
 export const defaults: Settings = {
   theme: 'Dark',
   accent: '#64e0c2',
   gear: 96,
   precision: 2,
+  merge: true,
+  gcs: false,
   print: 'Illustrated',
 }
 
@@ -61,9 +80,9 @@ function settings(): Settings {
       data.gear >= 3 &&
       data.gear <= 512 &&
       [0, 1, 2, 3, 4].includes(data.precision) &&
-      ['Illustrated', 'Compact'].includes(data.print)
+      ['Illustrated', 'Compact', 'Classic'].includes(data.print)
     )
-      return data
+      return { ...data, merge: data.merge !== false, gcs: data.gcs === true }
   } catch {
     /* Ephemeral storage is supported. */
   }
@@ -108,10 +127,12 @@ function copyDesign(source: Design, projects: Stored[]) {
   return { ...source, title }
 }
 
-function initialSetup(d: Design) {
+function initialSetup(d: Design, gcs: boolean) {
   return cutSetup(
     d,
     d.tiers.find((t) => t.label === 'P2' && !t.hidden) ?? d.tiers.find((t) => !t.hidden),
+    undefined,
+    gcs,
   )
 }
 export function useWorkspace() {
@@ -122,7 +143,22 @@ export function useWorkspace() {
   const design = current.design
   const [past, setPast] = useState<Design[]>([])
   const [future, setFuture] = useState<Design[]>([])
-  const [cut, setCut] = useState<Cut>(() => initialSetup(design))
+  const [prefs, savePrefs] = useState(settings)
+  const [cut, setCut] = useState<Cut>(() => initialSetup(design, prefs.gcs))
+  function setPrefs(next: Settings) {
+    if (next.gcs !== prefs.gcs) {
+      if (cut.dirty) return
+      setCut(
+        cutSetup(
+          design,
+          design.tiers.find((t) => t.id === cut.id),
+          undefined,
+          next.gcs,
+        ),
+      )
+    }
+    savePrefs(next)
+  }
   const [facet, setFacet] = useState<Face | null>(null)
   const [picking, setPicking] = useState(false)
   const [view, setView] = useState<View>(studioView)
@@ -131,7 +167,7 @@ export function useWorkspace() {
   const [tool, setTool] = useState<Tool | null>(null)
   const [message, setMessage] = useState('')
   const [stored, setStored] = useState(true)
-  const [prefs, setPrefs] = useState(settings)
+
   const [wide, showWide] = useState(false)
   const [wideTools, setWideTools] = useState(false)
   function setWide(next: boolean) {
@@ -152,16 +188,59 @@ export function useWorkspace() {
   const [showEdges, setShowEdges] = useState(true)
   const [showRing, setShowRing] = useState(true)
   const [showInset, showInsetPanel] = useState(false)
+  const [split, splitPanel] = useState(false)
+  const [liveOptics, enableOptics] = useState(false)
+  function setLiveOptics(value: boolean) {
+    enableOptics(value)
+    if (value) {
+      setSpin(false)
+      if (!split && !showInset && !picking) setStyle('Render')
+    }
+  }
+  const [linkedViews, setLinkedViews] = useState(false)
+  const [renderView, setRenderView] = useState<View>(studioView)
+  function setSplit(enabled: boolean) {
+    splitPanel(enabled)
+    if (enabled) {
+      showInsetPanel(false)
+      if (style === 'Render') {
+        setStyle('Solid')
+        setRenderView(view)
+      }
+    }
+  }
+  function showRenderOnly() {
+    if (!linkedViews) setView(renderView)
+    setStyle('Render')
+    setPicking(false)
+    setSpin(false)
+    splitPanel(false)
+  }
   function setShowInset(enabled: boolean) {
     showInsetPanel(enabled)
+    if (enabled) splitPanel(false)
     if (enabled && style === 'Render') setStyle('Solid')
   }
   const [spin, setSpin] = useState(false)
   const [transformMode, setTransformMode] = useState('Tangent ratio')
   const [exportMode, setExportMode] = useState('Image')
+  const [exchange, setExchange] = useState<ExchangeFormat>('gcs')
+  const [files, setFiles] = useState<File[]>([])
+  const [report, setReport] = useState<{
+    warnings: string[]
+    preform?: Design
+    name: string
+  } | null>(null)
+  const [linked, setLinked] = useState<DocumentLink | null>(null)
+  const [reviewSave, review] = useState(false)
+  const diskFile = linked?.id === current.id ? linked : null
+  const diskDirty = !!diskFile && diskFile.saved !== design
+  const request = useRef(0)
+  const latest = useRef({ current, cut })
+  latest.current = { current, cut }
   const mesh = useMemo(() => build(design)!, [design])
   const base = useMemo(() => uncut(design, cut.id), [design, cut.id])
-  const result = useMemo(() => solve(design, cut, base), [design, cut, base])
+  const result = useMemo(() => solve(design, cut, base, prefs.gcs), [design, cut, base, prefs.gcs])
   const original = design.tiers.find((t) => t.id === cut.id)
   const live = picking ? base : cut.dirty && result.mesh && !result.error ? result.mesh : mesh
   const visible = cut.dirty && result.mesh && !result.error ? result.candidate : design
@@ -221,14 +300,14 @@ export function useWorkspace() {
     if (tool || picking || cut.dirty) setSpin(false)
   }, [tool, picking, cut.dirty])
   useEffect(() => {
-    if (!cut.dirty && stored) return
+    if (!cut.dirty && stored && !diskDirty) return
     function beforeUnload(e: BeforeUnloadEvent) {
       e.preventDefault()
       e.returnValue = true
     }
     window.addEventListener('beforeunload', beforeUnload)
     return () => window.removeEventListener('beforeunload', beforeUnload)
-  }, [cut.dirty, stored])
+  }, [cut.dirty, stored, diskDirty])
 
   function update(patch: Partial<Cut>) {
     setCut((old) => ({ ...old, ...patch, dirty: true }))
@@ -238,7 +317,7 @@ export function useWorkspace() {
     setTool(null)
   }
   function reset() {
-    setCut(cutSetup(design, original))
+    setCut(cutSetup(design, original, undefined, prefs.gcs))
     setFacet(null)
     setPicking(false)
   }
@@ -250,7 +329,11 @@ export function useWorkspace() {
     return true
   }
   function open(next: Tool) {
-    if (!['tier', 'preferences', 'help', 'about', 'gear'].includes(next) && !allowDiscard()) return
+    if (
+      !['tier', 'preferences', 'help', 'about', 'gear', 'folder'].includes(next) &&
+      !allowDiscard()
+    )
+      return
     setPicking(false)
     setTool(next)
   }
@@ -262,6 +345,7 @@ export function useWorkspace() {
           design,
           design.tiers.find((t) => t.id === id),
           id ? undefined : cut,
+          prefs.gcs,
         ),
       )
     setPicking(false)
@@ -272,13 +356,13 @@ export function useWorkspace() {
   function switchTo(d: Design, selected: string | null = cut.id) {
     const t = d.tiers.find((t) => t.id === selected)
     setCurrent({ ...current, design: d, time: Date.now() })
-    setCut(cutSetup(d, t))
+    setCut(cutSetup(d, t, undefined, prefs.gcs))
     setPicking(false)
     setFacet(null)
   }
   function change(d: Design, selected: string | null = cut.id, notice?: string) {
     try {
-      parseDesign(d)
+      d = parseDesign(d)
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Unable to apply change.')
       return false
@@ -297,23 +381,34 @@ export function useWorkspace() {
   }
   function replace(d: Design, existing?: string) {
     if (!allowDiscard()) return
+    if (
+      diskDirty &&
+      existing !== current.id &&
+      !window.confirm('Leave this file without saving changes to disk?')
+    )
+      return
     if (!stored && !window.confirm('Browser storage is unavailable. Replace the current design?'))
       return
     if (existing === current.id) {
       close()
       return
     }
-    setCurrent(existing ? { design: d, id: existing, time: Date.now() } : record(d))
+    const next = existing ? { design: d, id: existing, time: Date.now() } : record(d)
+    setReport(null)
+    setLinked(null)
+    setCurrent(next)
     setPast([])
     setFuture([])
-    setCut(initialSetup(d))
+    setCut(initialSetup(d, prefs.gcs))
     setFacet(null)
     setPicking(false)
     setView(studioView)
-    setStyle(d.tiers.length ? 'Render' : 'Solid')
+    setStyle(!split && d.tiers.length ? 'Render' : 'Solid')
+    setRenderView(studioView)
     setPanel(null)
     setWide(false)
     close()
+    return next.id
   }
   function duplicate(source: Design) {
     replace(copyDesign(source, library))
@@ -359,7 +454,16 @@ export function useWorkspace() {
   }
   function patchTier(id: string, patch: Partial<Tier>) {
     if (!allowDiscard()) return
-    const tiers = design.tiers.map((t) => (t.id === id ? { ...t, ...patch } : t))
+    const tiers = design.tiers.map((t) => {
+      if (t.id !== id) return t
+      const next = { ...t, ...patch }
+      if (next.label !== t.label) delete next.named
+      else if (next.named) {
+        next.named = next.named.filter(([i]) => next.indices.some((x) => Math.abs(x - i) < 1e-8))
+        if (!next.named.length) delete next.named
+      }
+      return next
+    })
     if (
       change({ ...design, tiers }, id) &&
       facet?.tier === id &&
@@ -391,8 +495,11 @@ export function useWorkspace() {
       setMessage(result.error)
       return
     }
-    const { design: next, id } = commitCut(result)
-    if (change(next, id, cut.id ? 'Tier updated' : 'Tier added')) setPanel(null)
+    const { design: next, id, merged } = commitCut(result, prefs.merge)
+    if (
+      change(next, id, merged ? 'Added to matching tier' : cut.id ? 'Tier updated' : 'Tier added')
+    )
+      setPanel(null)
   }
   function undo() {
     if (cut.dirty) {
@@ -411,22 +518,126 @@ export function useWorkspace() {
     switchTo(future[0])
     setFuture(future.slice(1))
   }
-  async function loadFile(file: File) {
-    try {
-      if (file.size > limits.bytes) throw new Error('This file exceeds the 8 MB project limit.')
-      const next = deserialize(await file.text())
-      replace(next)
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Unable to open this file.')
-    }
+  function openResult(result: Opened, name: string) {
+    serialize(result.design) // Recheck the limit after attaching catalog and lighting data.
+    const id = replace(result.design)
+    if (id && result.design.exchange && fileKind(name) !== 'ogs') {
+      setReport({ warnings: result.warnings, preform: result.preform, name })
+      setMessage(
+        result.design.exchange.surface
+          ? 'Recovered editable facets. Check import assumptions in Design details.'
+          : (result.warnings.find((s) => s.includes('Preview RI')) ??
+              (result.warnings.length || result.preform
+                ? 'Imported with notes. See File → Design details.'
+                : result.design.exchange.diameter
+                  ? 'Imported with physical size from the PSDD.'
+                  : 'Imported at 8 mm width. Check size and specific gravity before cutting.')),
+      )
+    } else if (id) setMessage('')
+    return id
   }
-  function save() {
-    if (cut.dirty) {
-      setMessage('Apply or cancel the preview before saving.')
+  function browseFiles(list?: File[]) {
+    if (list) setFiles(list)
+    open('folder')
+  }
+  async function loadFile(
+    file: File,
+    handle?: FileSystemFileHandle,
+    row?: CatalogRow,
+    lights?: LightFiles,
+  ) {
+    if (
+      ['sto', 'dbf', 'zip', 'thb', 'wmf'].includes(file.name.split('.').pop()?.toLowerCase() || '')
+    ) {
+      browseFiles([file])
       return
     }
+    const job = ++request.current
+    try {
+      if (fileKind(file.name) !== 'ogs') setMessage('Reading ' + file.name + '…')
+      const result = await openOne(file)
+      if (lights) await attachLight(result, lights)
+      const baseline = handle ? new Uint8Array(await file.arrayBuffer()) : undefined
+      if (job !== request.current) return
+      if (current !== latest.current.current || cut !== latest.current.cut) {
+        setMessage('Another edit took place while the file was opening. Open the file again.')
+        return
+      }
+      if (row) applyCatalog(result, file.name, row)
+      const id = openResult(result, file.name)
+      if (id && handle && baseline !== undefined)
+        setLinked({ id, handle, baseline, saved: result.design })
+    } catch (e) {
+      if (job === request.current)
+        setMessage(e instanceof Error ? e.message : 'Unable to open this file.')
+    }
+  }
+  async function linkProject() {
+    try {
+      const [handle] = await picker.showOpenFilePicker!({ types: [...projectFilter, ...gcsFilter] })
+      const file = await handle.getFile()
+      if (!['ogs', 'gcs'].includes(fileKind(file.name) || ''))
+        return setMessage('Choose an .ogs or .gcs file to link.')
+      await loadFile(file, handle)
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError'))
+        setMessage('Use Open project to import a copy instead.')
+    }
+  }
+  const saving = useRef(false)
+  async function saveLocal(asNew = false, gcsData?: Uint8Array) {
+    if (cut.dirty) return setMessage('Apply or cancel the preview before saving.')
+    if (saving.current) return
+    saving.current = true
+    try {
+      const link = asNew ? null : diskFile
+      const ext = gcsData ? 'gcs' : 'ogs'
+      const handle =
+        link?.handle ??
+        (await picker.showSaveFilePicker!({
+          types: gcsData ? gcsFilter : projectFilter,
+          suggestedName: filename(design.title) + '.' + ext,
+        }))
+      if (fileKind(handle.name) !== ext) throw new Error('Choose a .' + ext + ' file name.')
+      const data = gcsData ? new TextDecoder().decode(gcsData) : serialize(design)
+      // Save As may be pointed back at the same linked file.
+      const same = link || (diskFile && (await handle.isSameEntry?.(diskFile.handle)) && diskFile)
+      await writeLinked(handle, data, same ? same.baseline : undefined)
+      if (latest.current.current.id === current.id) {
+        setLinked({
+          id: current.id,
+          handle,
+          baseline: new TextEncoder().encode(data),
+          saved: design,
+        })
+        if (gcsData) close()
+      }
+      setMessage('Saved ' + handle.name)
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError'))
+        setMessage(e instanceof Error ? e.message : 'Unable to save changes to disk.')
+    } finally {
+      saving.current = false
+    }
+  }
+  function downloadProject() {
+    if (cut.dirty) return setMessage('Apply or cancel the preview before saving.')
     download(filename(design.title) + '.ogs', serialize(design), 'application/json')
     setMessage('Project downloaded')
+  }
+  function save() {
+    if (cut.dirty) return setMessage('Apply or cancel the preview before saving.')
+    if (diskFile && fileKind(diskFile.handle.name) === 'gcs') {
+      review(true)
+      setExchange('gcs')
+      open('exchange')
+    } else if (diskFile) void saveLocal()
+    else downloadProject()
+  }
+  function exportDesign(kind: ExchangeFormat) {
+    review(false)
+    setExchange(kind)
+    open('exchange')
   }
   function exportAs(mode: string) {
     setExportMode(mode)
@@ -493,6 +704,16 @@ export function useWorkspace() {
     setShowEdges,
     showRing,
     setShowRing,
+    cameraView: split && !linkedViews ? renderView : view,
+    liveOptics,
+    setLiveOptics,
+    split,
+    setSplit,
+    renderView,
+    setRenderView,
+    linkedViews,
+    setLinkedViews,
+    showRenderOnly,
     showInset,
     setShowInset,
     change,
@@ -502,6 +723,20 @@ export function useWorkspace() {
     remove,
     reorder,
     loadFile,
+    browseFiles,
+    files,
+    setFiles,
+    openResult,
+    report,
+    linkProject,
+    diskFile,
+    diskDirty,
+    saveLocal,
+    reviewSave,
+    downloadProject,
+    exchange,
+    setExchange,
+    exportDesign,
     save,
     exportMode,
     exportAs,

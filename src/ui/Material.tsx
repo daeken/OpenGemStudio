@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BookmarkPlus, Calculator, Gem, RefreshCcw, Rotate3D, Trash2 } from 'lucide-react'
 import { crownView, studioView } from '../core/camera'
+import { MaterialLibrary } from './MaterialLibrary'
 import { PanoramaEditor } from './Panorama'
 import { defaultRender, availableLights, materials } from '../core/designs'
 import { hslHex, readHsl, rgbHex } from '../core/color'
@@ -224,7 +225,13 @@ export function MaterialDialog({ ws }: ToolProps) {
           <Actions
             disabled={loadingMap}
             apply={() => {
-              if (ws.change({ ...design, material: m, render: r })) ws.close()
+              const exchanged = design.exchange
+              const exchange =
+                exchanged && r.lighting !== design.render.lighting
+                  ? { ...exchanged, lightingModel: undefined }
+                  : exchanged
+              if (ws.change({ ...design, material: m, render: r, ...(exchange && { exchange }) }))
+                ws.close()
             }}
             cancel={ws.close}
           />
@@ -257,7 +264,7 @@ export function MaterialDialog({ ws }: ToolProps) {
         </div>
         <div className="stack">
           <div className="segmented">
-            {['Material', 'Lighting', 'Quality'].map((x) => (
+            {['Material', 'Lighting', 'Quality', 'Library'].map((x) => (
               <button
                 key={x}
                 disabled={loadingMap}
@@ -268,7 +275,22 @@ export function MaterialDialog({ ws }: ToolProps) {
               </button>
             ))}
           </div>
-          {tab === 'Material' ? (
+          <div hidden={tab !== 'Library'}>
+            <MaterialLibrary
+              material={m}
+              saved={saved}
+              browse={(item) => {
+                setM(item)
+                setReport('')
+                setSaving(false)
+              }}
+              save={(list) => {
+                localStorage.setItem(savedKey, JSON.stringify(list))
+                setSaved(list)
+              }}
+            />
+          </div>
+          {tab === 'Library' ? null : tab === 'Material' ? (
             <>
               <div className="row material-presets">
                 <Select
@@ -350,7 +372,7 @@ export function MaterialDialog({ ws }: ToolProps) {
               <Slider
                 label="Dispersion"
                 min={0}
-                max={0.2}
+                max={0.5}
                 step={0.001}
                 digits={3}
                 value={m.dispersion}
@@ -369,7 +391,7 @@ export function MaterialDialog({ ws }: ToolProps) {
               <Slider
                 label="Color density"
                 min={0}
-                max={5}
+                max={10}
                 value={m.density}
                 onChange={(density) => adjust({ density })}
               />
@@ -389,7 +411,9 @@ export function MaterialDialog({ ws }: ToolProps) {
                 {
                   {
                     Panorama:
-                      'The panorama surrounds the stone. The center of the image is behind the stone at 0°.',
+                      r.panorama?.projection === 'dome'
+                        ? 'A GCS light maps the front hemisphere. Gray 128 is white. Head shadow is applied separately.'
+                        : 'The panorama surrounds the stone. The center of the image is behind the stone at 0°.',
                     Studio: 'Nearby light panels surround the stone, including below the girdle.',
                     Daylight: 'A broad sky gradient and a single sun above the horizon.',
                     Random: 'A repeatable pattern of irregular lights above the horizon.',

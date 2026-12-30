@@ -1,0 +1,1044 @@
+{
+  "gem": {
+    "Compear125.gem": {
+      "bytes": 12051,
+      "facets": 67,
+      "vertices": 324,
+      "tiers": 22,
+      "outward": 67,
+      "tabs": 67,
+      "max_residual": 6.441723154892998e-09,
+      "marker": 11855,
+      "order": 1,
+      "mirror": 1,
+      "gear": 96,
+      "ri": 1.54,
+      "unknown": 32767,
+      "reference": 0.0
+    },
+    "CubeIllusionTri.gem": {
+      "bytes": 9203,
+      "facets": 51,
+      "vertices": 258,
+      "tiers": 10,
+      "outward": 51,
+      "tabs": 51,
+      "max_residual": 8.881784197001252e-16,
+      "marker": 8970,
+      "order": 3,
+      "mirror": 1,
+      "gear": -96,
+      "ri": 1.54,
+      "unknown": 32767,
+      "reference": 48.0
+    },
+    "SRB.gem": {
+      "bytes": 9761,
+      "facets": 73,
+      "vertices": 256,
+      "tiers": 7,
+      "outward": 73,
+      "tabs": 73,
+      "max_residual": 5.662137425588298e-15,
+      "marker": 9657,
+      "order": 8,
+      "mirror": 1,
+      "gear": 96,
+      "ri": 1.54,
+      "unknown": 32767,
+      "reference": 0.0
+    },
+    "Turkey.gem": {
+      "bytes": 13402,
+      "facets": 74,
+      "vertices": 360,
+      "tiers": 11,
+      "outward": 74,
+      "tabs": 74,
+      "max_residual": 7.771561172376096e-16,
+      "marker": 13222,
+      "order": 1,
+      "mirror": 1,
+      "gear": -96,
+      "ri": 1.76,
+      "unknown": 32767,
+      "reference": 48.0
+    }
+  },
+  "gcs": {
+    "Implaid.gcs": {
+      "facets": 69,
+      "vertices": 376,
+      "groups": {
+        "pavilion": 20,
+        "girdle": 8,
+        "crown": 40,
+        "horizontal": 1
+      },
+      "max_depth_error": 1.8914813493253746e-07,
+      "max_azimuth_deg": 2.842170943040401e-14,
+      "max_polar_deg": 7.105427357601002e-15,
+      "rejects_reversed": 56,
+      "inconsistent": {}
+    },
+    "demo.gcs": {
+      "facets": 49,
+      "vertices": 192,
+      "groups": {
+        "pavilion": 16,
+        "girdle": 16,
+        "crown": 16,
+        "horizontal": 1
+      },
+      "max_depth_error": 3.3306690738754696e-16,
+      "max_azimuth_deg": 180.0,
+      "max_polar_deg": 2.842170943040401e-14,
+      "rejects_reversed": 28,
+      "inconsistent": {
+        "crown": 14
+      }
+    },
+    "gcs-1.1-edited.gcs": {
+      "facets": 57,
+      "vertices": 248,
+      "groups": {
+        "pavilion": 24,
+        "girdle": 8,
+        "horizontal": 1,
+        "crown": 24
+      },
+      "max_depth_error": 1.2349648471299268e-05,
+      "max_azimuth_deg": 0.0,
+      "max_polar_deg": 4.263256414560601e-13,
+      "rejects_reversed": 42,
+      "inconsistent": {}
+    },
+    "gcs-1.1-resaved.gcs": {
+      "facets": 57,
+      "vertices": 232,
+      "groups": {
+        "horizontal": 1,
+        "pavilion": 24,
+        "girdle": 8,
+        "crown": 24
+      },
+      "max_depth_error": 1.4413453586992198e-05,
+      "max_azimuth_deg": 0.0,
+      "max_polar_deg": 4.263256414560601e-13,
+      "rejects_reversed": 42,
+      "inconsistent": {}
+    }
+  },
+  "datavue": {
+    "header": 353,
+    "row_size": 212,
+    "rows": 3816,
+    "live": 3816,
+    "fields": {
+      "D_CODE": 8,
+      "D_NAME": 32,
+      "D_LW": 5,
+      "D_INDEX": 6,
+      "D_FACETS": 6,
+      "D_VERSION": 2,
+      "D_DESIGNER": 30,
+      "D_REFERENC": 45,
+      "BMP_FILE": 12,
+      "D_REMARKS": 65
+    },
+    "outlines": 46,
+    "direct": 3700,
+    "by_image": 108,
+    "unmatched": [
+      "01.000",
+      "01.093",
+      "01.110",
+      "01.114",
+      "02.022",
+      "21.205",
+      "34.003",
+      "43.001"
+    ],
+    "stores": {
+      "GASC0101.STO": {
+        "records": 606,
+        "bytes": 433315,
+        "directory": 415677,
+        "valid_dos": 606
+      },
+      "GASC0208.STO": {
+        "records": 1031,
+        "bytes": 849956,
+        "directory": 819804,
+        "valid_dos": 1031
+      },
+      "GASC0926.STO": {
+        "records": 1121,
+        "bytes": 682126,
+        "directory": 649495,
+        "valid_dos": 1121
+      },
+      "GASC2799.STO": {
+        "records": 837,
+        "bytes": 507920,
+        "directory": 483573,
+        "valid_dos": 837
+      },
+      "GASCWMF.STO": {
+        "records": 85,
+        "bytes": 88426,
+        "directory": 85864,
+        "valid_dos": 85
+      },
+      "GAUPDATE.STO": {
+        "records": 410,
+        "bytes": 287596,
+        "directory": 275632,
+        "valid_dos": 410
+      },
+      "GTHB0101.STO": {
+        "records": 606,
+        "bytes": 1276373,
+        "directory": 1258735,
+        "valid_dos": 606
+      },
+      "GTHB0208.STO": {
+        "records": 1031,
+        "bytes": 1260139,
+        "directory": 1229987,
+        "valid_dos": 1031
+      },
+      "GTHB0926.STO": {
+        "records": 1121,
+        "bytes": 1114389,
+        "directory": 1081758,
+        "valid_dos": 1121
+      },
+      "GTHB2799.STO": {
+        "records": 837,
+        "bytes": 846000,
+        "directory": 821653,
+        "valid_dos": 837
+      },
+      "GTUPDATE.STO": {
+        "records": 410,
+        "bytes": 487519,
+        "directory": 475555,
+        "valid_dos": 410
+      },
+      "GWMF.STO": {
+        "records": 192,
+        "bytes": 3828268,
+        "directory": 3822688,
+        "valid_dos": 192
+      }
+    },
+    "schedules": 4090,
+    "thumbnails": {
+      "trials": [
+        263235,
+        272726,
+        264417
+      ],
+      "matches": [
+        263227,
+        272716,
+        264256
+      ],
+      "points": 856431,
+      "slots": 325045,
+      "min": -124,
+      "max": 125,
+      "polygons": 325040,
+      "longest": 64,
+      "shortest": 3,
+      "inward": 143459,
+      "outward": 181469,
+      "wide": 174371,
+      "small": 2954,
+      "thumbs": 4005,
+      "indeterminate": 112,
+      "empty": 5,
+      "names": 3910,
+      "contents": 3931
+    },
+    "figures": {
+      "records": 186200,
+      "wmf": 192,
+      "placed": 190,
+      "names": 96,
+      "contents": 96
+    },
+    "opcodes": {
+      "020B": 400,
+      "020C": 400,
+      "02FC": 3846,
+      "012D": 66712,
+      "02FA": 19414,
+      "0104": 88,
+      "0106": 6798,
+      "0324": 41054,
+      "01F0": 23410,
+      "0000": 192,
+      "0325": 20434,
+      "0538": 32,
+      "0103": 312,
+      "02FB": 816,
+      "0209": 744,
+      "012E": 744,
+      "0521": 744,
+      "0102": 60
+    },
+    "distinct_names": 3990,
+    "distinct_contents": 4046,
+    "versions": {
+      "4.51": 2393,
+      "4.2": 72,
+      "4.41": 1455,
+      "4.43": 103,
+      "4.4": 4,
+      "4.5": 39,
+      "4.54": 5,
+      "4.53": 4,
+      "4.52": 2,
+      "4.56": 13
+    }
+  },
+  "desktop": {
+    "gem": {
+      "bytes": 11662,
+      "facets": 61,
+      "vertices": 270,
+      "tiers": 18,
+      "outward": 61,
+      "tabs": 61,
+      "max_residual": 0.19000000000000083,
+      "marker": 11569,
+      "order": 1,
+      "mirror": 0,
+      "gear": 96,
+      "ri": 1.6699999570846558,
+      "unknown": 32767,
+      "reference": 0.0
+    },
+    "gcs": {
+      "facets": 61,
+      "vertices": 270,
+      "groups": {
+        "girdle": 15,
+        "pavilion": 15,
+        "crown": 30,
+        "horizontal": 1
+      },
+      "max_depth_error": 2.7755575615628914e-16,
+      "max_azimuth_deg": 1.4210854715202004e-14,
+      "max_polar_deg": 2.842170943040401e-14,
+      "rejects_reversed": 60,
+      "inconsistent": {}
+    },
+    "max_081_error": 1.3322676295501878e-15,
+    "plane_fit": 2.2813664943870958e-15,
+    "vertex_fit": 0.0
+  },
+  "surfaces": {
+    "obj": {
+      "points": 76,
+      "edges": 222,
+      "triangles": 148,
+      "raw_error": 6.894709311329062e-07
+    },
+    "stl": {
+      "points": 76,
+      "edges": 222,
+      "triangles": 148,
+      "raw_error": 9.778896525737908e-08
+    },
+    "dxf": {
+      "points": 76,
+      "edges": 222,
+      "triangles": 148,
+      "raw_error": 6.894709311329062e-07
+    }
+  },
+  "samples": {
+    "files": {
+      "Compear125.asc": {
+        "faces": 67,
+        "tiers": 22,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 1.1966409984239446e-11,
+            "volume": 2.319922032256727e-12
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 3.6394081115213237e-14,
+            "volume": 7.771561172376096e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "Compear125.gem": {
+        "faces": 67,
+        "tiers": 22,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 9.697590404856047e-12,
+            "volume": 2.1360690993788012e-13
+          },
+          "asc": {
+            "error": 5.084638404251282e-12,
+            "volume": 6.326050794314142e-13
+          },
+          "gem": {
+            "error": 1.1018098133823201e-15,
+            "volume": 2.220446049250313e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "CubeIllusionTri.asc": {
+        "faces": 51,
+        "tiers": 10,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 2.6830520214799417e-12,
+            "volume": 2.1094237467877974e-13
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 1.7196141534112128e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "CubeIllusionTri.gem": {
+        "faces": 51,
+        "tiers": 10,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.829995115065518e-12,
+            "volume": 5.873079800267078e-14
+          },
+          "asc": {
+            "error": 4.609756477575947e-12,
+            "volume": 1.0298428776422952e-12
+          },
+          "gem": {
+            "error": 1.7679343049859192e-15,
+            "volume": 1.3322676295501878e-15
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "Implaid.gcs": {
+        "faces": 69,
+        "tiers": 15,
+        "warnings": 1,
+        "roundTrips": {
+          "gcs": {
+            "error": 2.1447981514459972e-11,
+            "volume": 5.857536677922326e-13
+          },
+          "asc": {
+            "error": 2.1447981514459972e-11,
+            "volume": 5.858646900946951e-13
+          },
+          "gem": {
+            "error": 8.832598701133228e-15,
+            "volume": 6.661338147750939e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "Pentalume_Sapphire.psdd": {
+        "faces": 51,
+        "tiers": 15,
+        "warnings": 1,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.2697393140635976e-11,
+            "volume": 7.600586826583822e-13
+          },
+          "asc": {
+            "error": 2.99564746522973e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "gem": {
+            "error": 3.565666133906169e-15,
+            "volume": 6.661338147750939e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "SRB.asc": {
+        "faces": 73,
+        "tiers": 7,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.7485316700936514e-12,
+            "volume": 1.156630347054488e-12
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 3.142300149870938e-15,
+            "volume": 1.5543122344752192e-15
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "SRB.gem": {
+        "faces": 73,
+        "tiers": 7,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 7.914234877893067e-12,
+            "volume": 1.0014211682118912e-13
+          },
+          "asc": {
+            "error": 6.2306584057145275e-12,
+            "volume": 2.107425345343472e-12
+          },
+          "gem": {
+            "error": 3.041484293709368e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "Turkey.asc": {
+        "faces": 74,
+        "tiers": 11,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.335429590964674e-11,
+            "volume": 1.7985612998927536e-14
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 2.2182592208106814e-14,
+            "volume": 5.551115123125783e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "Turkey.gem": {
+        "faces": 74,
+        "tiers": 11,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 6.91093019387438e-12,
+            "volume": 1.454392162258955e-13
+          },
+          "asc": {
+            "error": 7.158310176821316e-11,
+            "volume": 2.7466917629226373e-13
+          },
+          "gem": {
+            "error": 1.1198714815678678e-14,
+            "volume": 2.220446049250313e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "astryx-star.asc": {
+        "faces": 57,
+        "tiers": 10,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 5.0852440412082775e-12,
+            "volume": 5.226929999935237e-13
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 1.502394720045914e-15,
+            "volume": 6.661338147750939e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "demo.gcs": {
+        "faces": 49,
+        "tiers": 4,
+        "warnings": 1,
+        "roundTrips": {
+          "gcs": {
+            "error": 4.469270554281882e-13,
+            "volume": 1.2776446567386301e-12
+          },
+          "asc": {
+            "error": 1.9606298345366038e-13,
+            "volume": 1.0547118733938987e-13
+          },
+          "gem": {
+            "error": 0,
+            "volume": 0
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "gcs-1.1-edited.gcs": {
+        "faces": 57,
+        "tiers": 16,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.3427847381764196e-12,
+            "volume": 4.984901380566953e-13
+          },
+          "asc": {
+            "error": 2.6410831235728304e-12,
+            "volume": 8.306688670245421e-13
+          },
+          "gem": {
+            "error": 1.7285377261659158e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "gcs-1.1-resaved.gcs": {
+        "faces": 57,
+        "tiers": 16,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 2.558869667576427e-12,
+            "volume": 5.282441151166495e-13
+          },
+          "asc": {
+            "error": 2.29783958120914e-12,
+            "volume": 1.7683632336229493e-12
+          },
+          "gem": {
+            "error": 1.6625566625485463e-15,
+            "volume": 1.1102230246251565e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "iris.asc": {
+        "faces": 70,
+        "tiers": 17,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 3.687338876201859e-12,
+            "volume": 9.9253938401489e-14
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 2.4682183047870186e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "pentalume.asc": {
+        "faces": 51,
+        "tiers": 9,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 4.275275426990225e-12,
+            "volume": 6.303846333821639e-13
+          },
+          "asc": {
+            "error": 4.224184317089667e-12,
+            "volume": 1.0330625244137082e-12
+          },
+          "gem": {
+            "error": 2.411902028902013e-15,
+            "volume": 4.440892098500626e-16
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      },
+      "smallest-square.asc": {
+        "faces": 16,
+        "tiers": 4,
+        "warnings": 0,
+        "roundTrips": {
+          "gcs": {
+            "error": 4.061198622777712e-12,
+            "volume": 9.661160760288112e-13
+          },
+          "asc": {
+            "error": 0,
+            "volume": 0
+          },
+          "gem": {
+            "error": 3.3306690738754696e-16,
+            "volume": 0
+          },
+          "psdd": {
+            "error": 0,
+            "volume": 0
+          }
+        }
+      }
+    },
+    "pairs": {
+      "Compear125.gem": {
+        "error": 6.502261116473709e-08,
+        "volume": 1.2748316180477559e-08
+      },
+      "CubeIllusionTri.gem": {
+        "error": 1.0170545878895714e-07,
+        "volume": 2.821970657151951e-09
+      },
+      "SRB.gem": {
+        "error": 1.975209728763977e-08,
+        "volume": 1.4994331332118804e-08
+      },
+      "Turkey.gem": {
+        "error": 5.456994409511292e-07,
+        "volume": 1.276641015124369e-09
+      }
+    },
+    "desktop": {
+      "obj": {
+        "bytes": 3903,
+        "polygons": 148,
+        "faces": 61,
+        "tiers": 18,
+        "points": 76,
+        "modelWidth": 1.4436193150763006,
+        "error": 2.690389987550439e-06,
+        "volume": 2.795351037310212e-07
+      },
+      "stl": {
+        "bytes": 35163,
+        "polygons": 148,
+        "faces": 61,
+        "tiers": 18,
+        "points": 76,
+        "modelWidth": 1.4436191151102515,
+        "error": 3.847280106526296e-07,
+        "volume": 2.9578783866668346e-09
+      },
+      "dxf": {
+        "bytes": 25039,
+        "polygons": 148,
+        "faces": 61,
+        "tiers": 18,
+        "points": 76,
+        "modelWidth": 1.4436193150763006,
+        "error": 2.6903899875474335e-06,
+        "volume": 2.795351037310212e-07
+      },
+      "gcs": {
+        "bytes": 36679,
+        "faces": 61,
+        "tiers": 18,
+        "gear": 96,
+        "ratio": 1.1633847143150569,
+        "warnings": [],
+        "error": 1.720552753778433e-15,
+        "volume": 4.440892098500626e-16
+      },
+      "asc": {
+        "bytes": 1411,
+        "faces": 61,
+        "tiers": 18,
+        "gear": 96,
+        "ratio": 1.1633847150769667,
+        "warnings": [],
+        "error": 3.279593250454857e-07,
+        "volume": 3.847935370338007e-08
+      },
+      "gem": {
+        "bytes": 11662,
+        "faces": 61,
+        "tiers": 18,
+        "gear": 96,
+        "ratio": 1.1633847143150562,
+        "warnings": [
+          "Stored vertices use a different scale. The facet planes define this design."
+        ],
+        "error": 1.417981262901691e-15,
+        "volume": 5.551115123125783e-16
+      }
+    }
+  },
+  "reconstructed": {
+    "entries": 4133,
+    "headings": 3816,
+    "files": 4090,
+    "distinct": 3990,
+    "catalogOnly": 8,
+    "ok": 4090,
+    "open": 2,
+    "warnings": 67,
+    "faces": 338704,
+    "facets": 338763,
+    "passes": 16360,
+    "maxError": {
+      "gcs": 5.456746166032644e-12,
+      "asc": 2.220446049250313e-16,
+      "gem": 1.3766765505351941e-14,
+      "psdd": 2.6645352591003757e-15
+    },
+    "maxExcess": {
+      "gcs": 3.4161562467716067e-12,
+      "asc": 1.0047518372857667e-14,
+      "gem": 1.0103029524088925e-14,
+      "psdd": 1.0047518372857667e-14
+    }
+  },
+  "comparison43": [
+    {
+      "code": "43.002",
+      "gcs_ratio": 1.433,
+      "gcs_count": 41,
+      "long_short": 1.4332052712632457,
+      "ratio": 1.4332052712632457,
+      "facets": 41
+    },
+    {
+      "code": "43.003",
+      "gcs_ratio": 1.379,
+      "gcs_count": 47,
+      "long_short": 1.379306868913053,
+      "ratio": 1.379306868913053,
+      "facets": 47
+    },
+    {
+      "code": "43.004",
+      "gcs_ratio": 1.146,
+      "gcs_count": 63,
+      "long_short": 1.1456790270564572,
+      "ratio": 0.8728448163786816,
+      "facets": 63
+    },
+    {
+      "code": "43.005",
+      "gcs_ratio": 1.388,
+      "gcs_count": 37,
+      "long_short": 1.387768614775927,
+      "ratio": 0.7205812189097984,
+      "facets": 37
+    },
+    {
+      "code": "43.006",
+      "gcs_ratio": 1.516,
+      "gcs_count": 29,
+      "long_short": 1.5162118584581696,
+      "ratio": 0.6595384374693497,
+      "facets": 29
+    },
+    {
+      "code": "43.007",
+      "gcs_ratio": 1.784,
+      "gcs_count": 47,
+      "long_short": 1.7837781575804164,
+      "ratio": 0.5606078288100789,
+      "facets": 47
+    },
+    {
+      "code": "43.008",
+      "gcs_ratio": 1.784,
+      "gcs_count": 47,
+      "long_short": 1.7836747947584572,
+      "ratio": 0.5606403156778468,
+      "facets": 47
+    },
+    {
+      "code": "43.009",
+      "gcs_ratio": 1.54,
+      "gcs_count": 48,
+      "long_short": 1.539586981929684,
+      "ratio": 0.649524847726773,
+      "facets": 48
+    },
+    {
+      "code": "43.010",
+      "gcs_ratio": 1.672,
+      "gcs_count": 47,
+      "long_short": 1.6720114875462937,
+      "ratio": 0.5980820152542837,
+      "facets": 47
+    },
+    {
+      "code": "43.011",
+      "gcs_ratio": 1.027,
+      "gcs_count": 36,
+      "long_short": 1.0266402163282258,
+      "ratio": 0.974051068812106,
+      "facets": 36
+    },
+    {
+      "code": "43.012",
+      "gcs_ratio": 1.605,
+      "gcs_count": 47,
+      "long_short": 1.605313488156438,
+      "ratio": 0.622931288734397,
+      "facets": 47
+    }
+  ],
+  "warnings": {
+    "assumed_ri": 63,
+    "text": 2
+  },
+  "surface_returns": {
+    "obj": {
+      "ok": 4090,
+      "faceMatches": 4090,
+      "exceptions": 0,
+      "volume": 1.3766765505351941e-14,
+      "excess": 3.796256642374374e-10
+    },
+    "stl": {
+      "ok": 4090,
+      "faceMatches": 4090,
+      "exceptions": 0,
+      "volume": 1.199040866595169e-14,
+      "excess": 3.796256642374374e-10
+    },
+    "dxf": {
+      "ok": 4090,
+      "faceMatches": 4090,
+      "exceptions": 0,
+      "volume": 1.199040866595169e-14,
+      "excess": 3.796256642374374e-10
+    }
+  },
+  "surface_issues": {},
+  "drawings": {
+    "thumbs": 4005,
+    "linkedThumbnails": 4005,
+    "linkedWmf": 170,
+    "inferredWmf": 2,
+    "wmf": 192,
+    "small": 2954,
+    "polygons": 325040,
+    "points": 856431,
+    "empty": 5,
+    "wide": 174371,
+    "placed": 190,
+    "records": 186200,
+    "previews": 4112,
+    "byImage": 112,
+    "missingWithDrawing": 8,
+    "paired": 4005,
+    "sameStamp": 4005,
+    "faceCount": 3963,
+    "faceEdges": 95,
+    "nonzeroEdges": 2601,
+    "toMesh": {
+      "exact": 3275,
+      "within1": 3879,
+      "within2": 3970,
+      "within5": 3987
+    },
+    "fromMesh": {
+      "exact": 3946,
+      "within1": 3999,
+      "within2": 4000,
+      "within5": 4003
+    },
+    "both": {
+      "exact": 3259,
+      "within1": 3879,
+      "within2": 3969,
+      "within5": 3987
+    },
+    "nearest": {
+      "exact": 0,
+      "within1": 0,
+      "within2": 3632,
+      "within5": 3985
+    },
+    "editorAxes": {
+      "exact": 2789,
+      "within1": 3295,
+      "within2": 3367,
+      "within5": 3393
+    }
+  },
+  "libraries": {
+    "entries": 27,
+    "fields_per_entry": 6,
+    "different_fields": 0,
+    "images": 4,
+    "palette_images": 4,
+    "pixels": 262144,
+    "different_pixels": 0
+  }
+}

@@ -127,8 +127,9 @@ const sections = [
       </p>
       <p>
         Use the keyboard icon for custom positions. The top tooth on the pavilion is the last number
-        of the gear, equivalent to zero. The crown reverses the vertical axis. Confirm the winding
-        of your machine.
+        of the gear, equivalent to zero. The standard pavilion numbers increase clockwise. Enable
+        <b> GCS index numbering</b> in Preferences to reverse the pavilion and girdle teeth on the
+        dial, in typed lists and on the sheet. Check your machine’s winding.
       </p>
       <p>
         <b>Depth</b> measures travel inward from first contact as a percentage of the stock span
@@ -160,7 +161,8 @@ const sections = [
       <p>
         Face-on views show gear positions around the stone. The highlighted ticks track the current
         tier. Use <b>View → Render inset</b> to keep a second, independently rotatable rendering
-        visible while you cut.
+        visible while you cut. Choose <b>View → Split design and render</b> for a larger comparison.
+        Drag the divider to resize. Rotate each view separately or use <b>Link cameras</b>.
       </p>
       <p>
         Pick a facet to select its tier. Its surface area and individual polish, frost and delete
@@ -170,7 +172,8 @@ const sections = [
       <p>
         Use <b>Cutting assistant</b> to replay the sequence from the original block. Moving tiers
         affects the sequence of available meets. The final shape uses the intersection of all
-        enabled cutting planes.
+        enabled cutting planes. With <b>Combine matching cuts</b> on, a new cut at an existing angle
+        and plane offset can join that tier. Conflicting notes or finishes stay separate.
       </p>
     </>,
   ],
@@ -197,9 +200,86 @@ const sections = [
         angles.
       </p>
       <p>
+        Turn on <b>Pleochroma</b> above the grid to compare cuts in the same crystal and light. Pick
+        a measurement under <b>Grid labels</b>. The chart button downloads all face-up readings once
+        the grid finishes. For a smaller change, use <b>Edit → Tangent ratio</b>, choose <b>Fine</b>{' '}
+        and toggle the rainbow button on the preview.
+      </p>
+      <p>
         <b>Size and yield</b> scales the whole design using any dimension or weight. Estimates
-        assume a homogeneous material and rectangular starting block. Optical previews are idealized
-        and omit inclusions, birefringence and polishing errors.
+        assume a homogeneous material and rectangular starting block. The fast viewport treats the
+        material as isotropic. Use <b>Pleochroma optics</b> to study birefringence.
+      </p>
+    </>,
+  ],
+  [
+    'Pleochroma optics',
+    <>
+      <p>
+        Open <b>Tools → Pleochroma optics</b> and choose <b>Tanzanite</b>. Set the axis
+        <b> Normal to table</b>. After the first render, pin it, choose <b>In table plane</b> and
+        drag the divider. Tilt, azimuth and axis roll control a biaxial crystal’s orientation. The
+        camera moves independently.
+      </p>
+      <p>
+        Enter the real size in <b>Size and yield</b> to compare absorption. The <b>Project</b>
+        material approximates your scalar refractive index, dispersion and RGB color. The named
+        materials use Pleochroma’s own optical data. Choose a light, change exposure, or orbit the
+        stone. The numbers are sampled estimates.
+      </p>
+      <p>
+        Increase output width and samples, then choose <b>Render</b>. Large images can take several
+        minutes on a CPU. Stop and try a smaller size if needed. Download the current image or the
+        split comparison as PNG. With a pin, the CSV includes both sets of measurements.
+      </p>
+      <p>
+        Check <b>Preview in workspace</b> and choose <b>Save settings</b> to render with Pleochroma
+        in the main view, split view or inset. During movement the studio uses fast shading. Toggle{' '}
+        <b>View → Pleochroma preview</b> at any time. Your editing material stays unchanged. Pick
+        the renderer separately when exporting PNG or GIF.
+      </p>
+    </>,
+  ],
+  [
+    'Design exchange',
+    <>
+      <p>
+        Open or drop a <b>.gcs</b>, <b>.asc</b>, <b>.gem</b> or <b>.psdd</b> file to edit a copy.
+        Check <b>File → Design details</b> for conversion notes, credits or an embedded GEM preform.
+        Most cutting schedules open at 8 mm width. Check size, specific gravity, refractive index,
+        winding and meets before cutting.
+      </p>
+      <p>
+        You can also open a closed, convex <b>OBJ</b>, <b>STL</b> or <b>DXF</b> model. The studio
+        groups flat faces and proposes a sequence on a 96-tooth gear. It treats unmarked units as
+        millimeters. Verify the size, gear and material, then review the order with{' '}
+        <b>Cutting assistant</b> before using a recovered design.
+      </p>
+      <p>
+        <b>File → Browse folder</b> indexes local designs and ZIPs. For DataVue II, choose the
+        collection folder or ZIP containing DLIST.DBF and the design stores. Search by diagram
+        number or author, or filter by outline. You can also drop a folder on the studio.
+      </p>
+      <p>
+        If <b>Remember a folder</b> is available, it saves a read-only shortcut in this browser.
+        Select <b>Reopen</b> to read the folder again. <b>Forget</b> removes the shortcut and leaves
+        your files on disk.
+      </p>
+      <p>
+        Choose <b>Drawings</b> or the picture button for an archived THB or WMF illustration. Drag a
+        3D thumbnail to rotate it. Use <b>Open cut</b> for the associated instructions. Drawing-only
+        entries have no matching cuts. Check the designer and diagram number when a match was
+        inferred from a picture name.
+      </p>
+      <p>
+        In <b>Material and lighting</b>, use <b>Library</b> for a materials.xml file and
+        <b> Lighting → GCS light</b> for a 256 × 256 PNG. A custom model travels with its GCS design
+        if you choose the ZIP option during export. Browse that ZIP to load both.
+      </p>
+      <p>
+        Use <b>File → Export design</b> to see what each format carries. PSDD relationships become
+        fixed distances. A conversion can lose markings, comments or rendering settings. Keep your
+        original and a full .ogs project.
       </p>
     </>,
   ],
@@ -213,13 +293,15 @@ const sections = [
       </p>
       <p>
         <b>File → Make a copy</b> starts a variation without changing the original.
-        <b> Save project</b> downloads an editable .ogs file. Open it through File or drop it on the
-        studio. The format is versioned JSON, specific to OpenGemStudio.
+        <b> Save project</b> normally downloads an editable .ogs file. Open it through File or drop
+        it on the studio. Browsers with local file access also offer <b>Link local file</b>
+        for .ogs and .gcs. Saving a linked GCS file opens a review before replacement.
       </p>
       <p>
         <b>Export</b> offers PNG images, animated GIFs, OBJ, STL and DXF models. Use{' '}
-        <b>Print / PDF</b> for a cutting sheet and choose Save as PDF in the print dialog. CSV
-        includes hidden tiers and their status.
+        <b>Cutting instructions</b> to edit notes, include starting stock and pick a layout.
+        <b> Download PDF</b> creates an A4 or Letter sheet. CSV includes hidden tiers and their
+        status.
       </p>
     </>,
   ],
@@ -229,7 +311,7 @@ const sections = [
       <div className="key-table">
         {[
           ['Open project', 'Ctrl / ⌘ O'],
-          ['Download project', 'Ctrl / ⌘ S'],
+          ['Save project', 'Ctrl / ⌘ S'],
           ['Undo', 'Ctrl / ⌘ Z'],
           ['Redo', 'Ctrl / ⌘ Shift Z'],
           ['Cutting sheet', 'Ctrl / ⌘ P'],
@@ -269,19 +351,32 @@ export function HelpDialog({ ws }: ToolProps) {
       >
         <div className="stack about">
           <img src="./gem.svg" alt="" width="58" height="58" />
-          <h2>OpenGemStudio 0.1</h2>
+          <h2>OpenGemStudio 0.2</h2>
           <p>
             An independent, open-source workbench for gem design. All cutting, ray tracing and
             export run in your browser.
           </p>
           <p>
-            Released under the MIT License. OpenGemStudio is independent of Gem Cut Studio and does
-            not open its project files.
+            Released under the MIT License. Independent of Gem Cut Studio. Spectral rendering and
+            design exchange use Pleochroma 0.12.4.
           </p>
           <a href={repository} target="_blank" rel="noreferrer">
             <Code2 />
             Source code
             <ExternalLink />
+          </a>
+          <a
+            href={
+              import.meta.env.DEV
+                ? './research/OpenGemStudio-interoperability.pdf'
+                : './interoperability.pdf'
+            }
+            download="OpenGemStudio-interoperability.pdf"
+          >
+            <BookOpen /> Download research paper · PDF
+          </a>
+          <a href={repository + '/tree/main/research'} target="_blank" rel="noreferrer">
+            Methods and measurements <ExternalLink />
           </a>
           <a href="./THIRD_PARTY_NOTICES.txt" download="OpenGemStudio-notices.txt">
             Third-party notices

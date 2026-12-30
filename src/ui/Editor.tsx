@@ -20,7 +20,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react'
-import { indexInput, indexLabel, normalize } from '../core/gear'
+import { indexInput, indexLabel, indexSign, normalize } from '../core/gear'
 import { faceArea } from '../core/mesh'
 import { approx, clean, mod, TAU } from '../core/math'
 import { Field, IconButton, Slider, Stepper } from './controls'
@@ -35,14 +35,14 @@ function GearDial({ ws }: { ws: Workspace }) {
   const [dragging, setDragging] = useState(false)
   const base = normalize(cut.base, gear)
   const position = (i: number, r: number) => [
-    110 + r * Math.sin((TAU * i) / gear),
+    110 + result.sign * r * Math.sin((TAU * i) / gear),
     110 + (cut.side === 'Crown' ? 1 : -1) * r * Math.cos((TAU * i) / gear),
   ]
   const setBase = (v: number) => update({ base: normalize(v, gear) })
   function point(e: PointerEvent<SVGSVGElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
     const a = Math.atan2(
-      e.clientX - rect.x - rect.width / 2,
+      result.sign * (e.clientX - rect.x - rect.width / 2),
       (cut.side === 'Crown' ? -1 : 1) * (rect.y + rect.height / 2 - e.clientY),
     )
     setBase(Math.round(mod((a * gear) / TAU, gear)))
@@ -85,7 +85,7 @@ function GearDial({ ws }: { ws: Workspace }) {
           {Array.from({ length: gear }, (_, i) => {
             const label = (i * n) % gear === 0
             const major = i % (gear % 24 === 0 ? gear / 24 : 4) === 0
-            const active = result.indices.some((x) => approx(x, i))
+            const active = result.displayIndices.some((x) => approx(x, i))
             const from = position(i, label ? 66 : major ? 69 : 74),
               to = position(i, 81),
               text = position(i, 98)
@@ -107,7 +107,7 @@ function GearDial({ ws }: { ws: Workspace }) {
               </g>
             )
           })}
-          {result.indices.map((i) => {
+          {result.displayIndices.map((i) => {
             const p = position(i, 78)
             return (
               <circle
@@ -237,7 +237,7 @@ export function FacetTools({ ws }: { ws: Workspace }) {
       ? original.side === 'Crown'
         ? 'Table'
         : 'Culet'
-      : 'Index ' + indexLabel(facet.index, gear)
+      : 'Index ' + indexLabel(indexSign(original, ws.prefs.gcs) * facet.index, gear)
   return (
     <div className="facet-tools">
       <div className="facet-details" title={original.label + ' · ' + label}>
@@ -326,7 +326,7 @@ export function Editor({ ws }: { ws: Workspace }) {
         </div>
         <div className="gear-section">
           <div className="row gear-title">
-            <div className="field-name">Index gear</div>
+            <div className="field-name">{ws.prefs.gcs ? 'GCS index' : 'Index gear'}</div>
             <button className="gear-choice" onClick={() => ws.open('gear')}>
               {gear} teeth
               <ChevronDown />
@@ -337,7 +337,7 @@ export function Editor({ ws }: { ws: Workspace }) {
               onClick={() =>
                 update({
                   manual: !cut.manual,
-                  input: indexInput(result.indices, gear, result.primary),
+                  input: indexInput(result.displayIndices, gear, result.displayPrimary),
                 })
               }
             >
@@ -481,6 +481,11 @@ export function Editor({ ws }: { ws: Workspace }) {
         {cut.dirty && result.error && (
           <p className="warning" role="status">
             {result.error}
+          </p>
+        )}
+        {cut.dirty && !result.error && result.mergeInto && ws.prefs.merge && (
+          <p className="merge-info" role="status">
+            Same angle and depth. Adds to {result.mergeInto.label}.
           </p>
         )}
         {cut.dirty && !result.error && result.count < result.indices.length && (

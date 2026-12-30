@@ -60,6 +60,7 @@ export interface TiltSettings {
   range: number
   axis: TiltAxis
   table: boolean
+  tableKeys: Exclude<keyof Metrics, 'samples'>[]
   keys: Exclude<keyof Metrics, 'samples'>[]
   fine: boolean
 }
@@ -67,6 +68,7 @@ export const defaultTilt: TiltSettings = {
   range: 30,
   axis: 'X',
   table: false,
+  tableKeys: ['iso', 'cos', 'window', 'head', 'other'],
   keys: ['iso', 'cos', 'window', 'head', 'other'],
   fine: false,
 }

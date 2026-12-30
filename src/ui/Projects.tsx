@@ -10,6 +10,7 @@ import {
   Gem,
   History,
   Library,
+  FolderSearch,
   Pencil,
   Settings,
   Trash2,
@@ -19,7 +20,8 @@ import { serialize } from '../core/project'
 import { blank, examples } from '../core/designs'
 import { fractionalCount, gears, remap } from '../core/gear'
 import { build } from '../core/mesh'
-import type { Design } from '../core/types'
+import { creditLabels, type Design, type DesignDetails } from '../core/types'
+import { creditKeys, rangeIssue } from '../core/details'
 import { Actions, Dialog, Field, IconButton, Numeric, Select, Toggle } from './controls'
 import { Preview, Stone } from './Stone'
 import { defaults, type Workspace } from './workspace'
@@ -55,8 +57,86 @@ function NameFields({ project, set }: { project: Design; set: (p: Design) => voi
   )
 }
 
+function Publication({ value, set }: { value: DesignDetails; set: (v: DesignDetails) => void }) {
+  const { info, headers, credits } = value
+  function input(key: keyof DesignDetails['info'], label: string, hint: string, decimal = false) {
+    return (
+      <Field label={label}>
+        <input
+          aria-label={label}
+          placeholder={hint}
+          maxLength={key === 'header1' ? 2000 : 256}
+          inputMode={decimal ? 'decimal' : 'text'}
+          value={info[key] || ''}
+          onChange={(e) => set({ ...value, info: { ...info, [key]: e.target.value } })}
+        />
+      </Field>
+    )
+  }
+  function updateHeader(i: number, text: string) {
+    const next = headers.slice()
+    while (next.length <= i) next.push('')
+    next[i] = text
+    set({ ...value, headers: next })
+  }
+  return (
+    <>
+      <div className="detail-pair">
+        {input('shape', 'Outline', 'Round, pear, freeform…')}
+        {input('date', 'Design date', 'Optional')}
+      </div>
+      <details className="detail-group">
+        <summary>Suggested RI and size</summary>
+        <div className="stack">
+          <p>
+            These recommendations appear on the sheet. They leave the material and dimensions
+            unchanged.
+          </p>
+          <div className="detail-pair">
+            {input('ri_min', 'Minimum RI', 'Optional', true)}
+            {input('ri_max', 'Maximum RI', 'Optional', true)}
+            {input('size_min', 'Minimum size (mm)', 'Optional', true)}
+            {input('size_max', 'Maximum size (mm)', 'Optional', true)}
+          </div>
+        </div>
+      </details>
+      <details className="detail-group">
+        <summary>Headings and credits</summary>
+        <div className="stack">
+          {input('header1', 'Heading 1', 'Optional')}
+          {Array.from({ length: Math.max(2, headers.length) }, (_, i) => (
+            <Field key={i} label={'Heading ' + (i + 2)}>
+              <input
+                aria-label={'Heading ' + (i + 2)}
+                value={headers[i] || ''}
+                placeholder="Optional"
+                maxLength={2000}
+                onChange={(e) => updateHeader(i, e.target.value)}
+              />
+            </Field>
+          ))}
+          <p>Credits appear below the cutting notes. GCS and GemCad include them as footnotes.</p>
+          {creditKeys.map((key) => (
+            <Field key={key} label={creditLabels[key]}>
+              <input
+                aria-label={creditLabels[key]}
+                placeholder="Optional"
+                maxLength={6000}
+                value={credits?.[key] || ''}
+                onChange={(e) => set({ ...value, credits: { ...credits, [key]: e.target.value } })}
+              />
+            </Field>
+          ))}
+        </div>
+      </details>
+    </>
+  )
+}
+
 export function Info({ ws }: ToolProps) {
   const [project, set] = useState(ws.design)
+  const details = project.details ?? { headers: [], info: {} }
+  const issue = rangeIssue(details.info, ws.design.details?.info)
   return (
     <Dialog
       title="Design details"
@@ -66,15 +146,53 @@ export function Info({ ws }: ToolProps) {
         <Actions
           cancel={ws.close}
           apply={() => {
-            ws.change({ ...project, title: project.title.trim() })
-            ws.close()
+            if (ws.change({ ...project, title: project.title.trim() })) ws.close()
           }}
-          disabled={!project.title.trim()}
+          disabled={!project.title.trim() || !!issue}
         />
       }
     >
       <div className="stack">
         <NameFields project={project} set={set} />
+        {project.exchange && (
+          <div className="import-report">
+            <h3>{ws.report?.name || 'Imported design'}</h3>
+            <p>
+              {project.exchange.surface
+                ? 'Reconstructed from ' + project.exchange.surface.toUpperCase() + ' geometry.'
+                : project.exchange.diameter
+                  ? 'Imported girdle diameter ' + project.exchange.diameter + ' mm.'
+                  : 'The initial width was set to 8 mm.'}{' '}
+              Verify size and specific gravity in Size and yield.
+            </p>
+            {(ws.report?.warnings ?? project.exchange.warnings)?.map((w, i) => (
+              <p className="warning" key={i}>
+                {w}
+              </p>
+            ))}
+            {project.exchange.preform && (
+              <div className="row">
+                <button className="btn" onClick={() => ws.replace(project.exchange!.preform!)}>
+                  Open embedded preform
+                </button>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    set({ ...project, exchange: { ...project.exchange!, preform: undefined } })
+                  }
+                >
+                  Detach
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <Publication value={details} set={(next) => set({ ...project, details: next })} />
+        {issue && (
+          <p className="warning" role="alert">
+            {issue}
+          </p>
+        )}
         <Field label="Notes for the cutting sheet">
           <textarea
             aria-label="Design notes"
@@ -229,6 +347,10 @@ export function LibraryDialog({ ws }: ToolProps) {
       className="library-dialog"
       footer={
         <>
+          <button className="btn push" onClick={() => ws.browseFiles()}>
+            <FolderSearch />
+            Browse folder
+          </button>
           <button className="btn" onClick={ws.close}>
             Close
           </button>
@@ -322,7 +444,10 @@ export function Preferences({ ws }: ToolProps) {
       onClose={ws.close}
       footer={
         <>
-          <button className="btn subtle push" onClick={() => set(defaults)}>
+          <button
+            className="btn subtle push"
+            onClick={() => set(ws.cut.dirty ? { ...defaults, gcs: prefs.gcs } : defaults)}
+          >
             Restore defaults
           </button>
           <Actions
@@ -379,8 +504,32 @@ export function Preferences({ ws }: ToolProps) {
           <Select
             label="Print layout"
             value={prefs.print}
-            options={['Illustrated', 'Compact']}
-            onChange={(v) => set({ ...prefs, print: v === 'Compact' ? 'Compact' : 'Illustrated' })}
+            options={['Illustrated', 'Compact', 'Classic']}
+            onChange={(v) =>
+              set({ ...prefs, print: v === 'Classic' || v === 'Compact' ? v : 'Illustrated' })
+            }
+          />
+        </div>
+        <div className="row">
+          <span>GCS index numbering</span>
+          <Toggle
+            label="GCS index numbering"
+            checked={prefs.gcs}
+            disabled={ws.cut.dirty}
+            onChange={(gcs) => set({ ...prefs, gcs })}
+          />
+        </div>
+        <p>
+          {ws.cut.dirty
+            ? 'Apply or cancel your preview to change index numbering.'
+            : 'Reverse the pavilion and girdle numbers to match Gem Cut Studio. This changes the dial and instructions. The stone stays in place.'}
+        </p>
+        <div className="row">
+          <span>Combine matching cuts</span>
+          <Toggle
+            label="Combine matching cuts"
+            checked={prefs.merge}
+            onChange={(merge) => set({ ...prefs, merge })}
           />
         </div>
         <Field label="Gear for new designs">

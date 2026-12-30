@@ -34,6 +34,26 @@ describe('convex cutting', () => {
     expect(cut.volume).toBeCloseTo(0.875)
     expect(build({ ...d, tiers: [{ ...t, offset: -1 }] })).toBeNull()
   })
+  it('keeps the two distinct meets on each end of a narrow bevel', () => {
+    const d = blank()
+    const t = {
+      ...brilliant().tiers[0],
+      angle: 45,
+      indices: [0],
+      offset: (1 - 2e-9) / Math.sqrt(2),
+    }
+    const cut = build({ ...d, tiers: [t] })!
+    closed(cut)
+    const bevel = cut.faces.find((face) => face.tier === t.id)!
+    expect(bevel.points).toHaveLength(4)
+    expect(cut.vertices).toHaveLength(10)
+    expect(
+      Math.min(...bevel.points.map((p, i) => Math.hypot(...sub(p, bevel.points[(i + 1) % 4])))),
+    ).toBeCloseTo(2e-9 * Math.SQRT2, 14)
+    const grazing = build({ ...d, tiers: [{ ...t, offset: 1 / Math.SQRT2 }] })!
+    closed(grazing)
+    expect(grazing.faces).toHaveLength(6)
+  })
   it.each(examples.map((d) => [d.title, d] as const))('produces a closed %s', (_, d) => {
     const m = build(d)!
     closed(m)

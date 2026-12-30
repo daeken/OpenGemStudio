@@ -14,6 +14,8 @@ export interface Tier {
   hidden: boolean
   preform: boolean
   note: string
+  /** Individual diagram labels keyed by tooth, used by GemCad. */
+  named?: [number, string][]
 }
 
 export interface Material {
@@ -29,8 +31,11 @@ export interface Material {
 export type Lighting =
   'Studio' | 'Daylight' | 'Random' | 'Angle rings' | 'Isometric' | 'Cosine' | 'Panorama'
 export interface Panorama {
-  /** Base64-encoded, packed 256 × 128 RGB panorama in sRGB. */
+  /** Packed RGB. Equirectangular, 256 × 128 sRGB by default. A GCS map
+   * is 256 × 256, has a circular footprint and treats 128 as white. */
   rgb: string
+  projection?: 'dome'
+  name?: string
   rotation: number
   exposure: number
 }
@@ -47,6 +52,44 @@ export interface RenderOptions {
   draft: number
 }
 
+export interface ExchangeMetadata {
+  /** Import-time findings, even after saving and reopening the .ogs. */
+  warnings?: string[]
+  diameter?: number
+  surface?: 'obj' | 'stl' | 'dxf'
+  gcsIndex?: Vec
+  preform?: Design
+  lightingModel?: string
+  /** Preserve a signed GemCad gear and reference tooth on round trips. */
+  gear: number
+  reference: number
+  symmetry: number
+  mirror: boolean
+}
+
+export const creditLabels = {
+  designer_info: 'Designer information',
+  source_citation: 'Publication or source',
+  source_url: 'Source URL',
+  copyright: 'Copyright',
+  license: 'License',
+} as const
+export interface DesignDetails {
+  headers: string[]
+  credits?: Partial<Record<keyof typeof creditLabels, string>>
+  info: Partial<
+    Record<'header1' | 'date' | 'shape' | 'size_min' | 'size_max' | 'ri_min' | 'ri_max', string>
+  >
+}
+export interface Spectrum {
+  preset: string
+  lighting: string
+  orientation: Vec | null
+  strength: number
+  exposure: number
+  lightYaw: number
+  lightPitch: number
+}
 export interface Design {
   title: string
   author: string
@@ -58,6 +101,9 @@ export interface Design {
   tiers: Tier[]
   material: Material
   render: RenderOptions
+  details?: DesignDetails
+  exchange?: ExchangeMetadata
+  spectrum?: Spectrum
 }
 
 export interface Plane {

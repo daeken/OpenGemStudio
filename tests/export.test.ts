@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { frameView } from '../src/core/animation'
+import { degreeFrames, frameView, loopFrames, sweepLimit } from '../src/core/animation'
 import { studioView } from '../src/core/camera'
 import { examples } from '../src/core/designs'
 import { exportMesh } from '../src/core/export'
@@ -91,4 +91,18 @@ it('interpolates recorded animation and produces periodic tilt and spin', () => 
   expect(frameView(start, 'Tilt X', 24, [], 0.25).tilt).toBeCloseTo(24)
   expect(frameView(start, 'Tilt Y', 24, [], 0.75).tilt).toBeCloseTo(-24)
   expect(frameView(start, 'Turntable', 0, [], 0.5).yaw).toBeCloseTo(start.yaw + 180)
+})
+
+it('covers every degree and retraces the same angles without holding either end', () => {
+  for (const r of [1, 5, 30, 75]) {
+    const views = degreeFrames(r, 'Y'),
+      loop = loopFrames(views.length)
+    expect(views).toHaveLength(2 * r + 1)
+    expect(views[r].tilt).toBe(0)
+    expect(views[0].tilt).toBe(-r)
+    expect(views[2 * r].tilt).toBe(r)
+    expect(loop.length).toEqual(r * 4)
+    expect(loop.every((i, j) => Math.abs(i - loop[(j + 1) % loop.length]) === 1)).toBe(true)
+    expect(views.length * sweepLimit(r) ** 2).toBeLessThanOrEqual(48_000_000)
+  }
 })

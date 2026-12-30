@@ -1,39 +1,60 @@
 # OpenGemStudio
 
-[**Open the studio**](https://daeken.github.io/OpenGemStudio/) · [Cut your first brilliant](docs/guide.md) · [Design and optics notes](docs/model.md) · [MIT License](LICENSE)
+[**Open the studio**](https://opengemstudio.com/) · [First cut](docs/guide.md) · [Supported files](docs/exchange.md) · [Optics and geometry](docs/model.md) · [Interoperability paper](https://opengemstudio.com/interoperability.pdf) · [MIT](LICENSE)
 
-Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray tracing and exports run on the device. There is no account, server-side computation, tracking script or paid service to set up.
+Design faceted gemstones, compare their optical behavior and make cutting sheets in a browser. All geometry, rendering and file conversion run on your device. The app works without an account, server-side processing or a paid service.
 
-[![An editable round brilliant rendered in aquamarine alongside the cutting sequence, gear and mast controls](docs/studio.png)](https://daeken.github.io/OpenGemStudio/)
+[![The OpenGemStudio workbench with cutting sequence, 3D gemstone, diagrams and mast controls](docs/studio.png)](https://opengemstudio.com/)
 
 ## Try a design
 
-1. Drag the stone to orbit, Shift-drag to roll, or double-click to reset. Pick a facet or a tier in the cutting sequence.
-2. Change an angle, depth or index. The preview updates while you work. Choose **Apply changes** to keep it or press **Esc** to cancel.
-3. Open **Tools → Cutting assistant** to replay the sequence from a block of rough, one facet or tier at a time.
-4. Use **File → Save project** to download a portable `.ogs` file. Drop it on the studio or use **File → Open project** to continue.
+1. Drag the stone to orbit. Shift-drag to roll, pinch or scroll to zoom, and double-click to reset. Pick a facet or select a tier in the cutting sequence.
+2. Change an angle, depth or index. Choose **Apply changes** to keep the preview, or **Cancel changes** to restore the tier. **View → Split design and render** shows the cutting model and its optical preview together.
+3. Open **Tools → Cutting assistant** to replay the sequence from the starting block, one facet or tier at a time.
+4. Choose **File → Cutting instructions** to add cutting notes, download an A4 or Letter PDF, print a sheet or export CSV.
+5. Choose **File → Save project** to keep an editable `.ogs` copy. Drop it on the app or use **File → Open project** to resume.
 
-For a fresh block choose **File → New design**. Choose from [12 editable examples](docs/designs.png) in **File → Design library**, including a pear, a marquise, a trilliant and a cushion. Open **Help → Studio guide → Cut a round** for a seven-tier exercise that builds a brilliant from a blank cube. In Solid mode, double-click the view for the active side’s gear positions. Enable **View → Render inset** to watch the optics change as you work. Zoom toward a facet with the mouse wheel or a pinch. Pan with the hand tool, Alt-drag or two fingers. On phones, use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
+Start a blank in **File → New design**. **File → Design library** includes [12 examples](docs/designs.png) such as a pear, marquise, trilliant and cushion. **Help → Studio guide → Cut a round** walks through seven tiers from a blank cube. On a phone, use the bottom tabs to switch between the view, sequence and controls.
 
-### Work offline
+## Explore pleochroism
 
-Choose **Help → Download offline app** on the [hosted site](https://daeken.github.io/OpenGemStudio/). Save `OpenGemStudio.html` and open it directly in your browser. The single file contains the studio, workers, fonts and license notices. No installation or network connection is required. Use **Save project** and **Open project** to transfer designs between the hosted and offline copies. Local storage is separate and may be unavailable for local files.
+**Tools → Pleochroma optics** runs [Pleochroma](https://github.com/suitable-name/pleochroma) in WebAssembly. Choose from 40 materials and 13 lighting environments, vary absorption and orient the crystal axes. Pin a rendering, change one setting, then slide the divider across the stone. Save the comparison PNG or download both sets of optical estimates as CSV.
+
+[![A pinned aquamarine on the left and tanzanite on the right, rendered at 384 pixels and 96 samples per pixel](docs/pleochroma.png)](docs/guide.md#compare-crystal-orientations)
+
+In **Tools → Manual optimizer**, switch on **Pleochroma** to compare up to 81 sets of angles under the same crystal orientation and lighting. Label the stones by brilliance, windowing, extinction, fire, scintillation or doubling. The chart button exports the full grid as CSV.
+
+**Preview in workspace** uses the saved setup in the main render, split view and inset. The live preview switches to fast shading during movement. The image and GIF exporters let you choose the renderer. Spectral rendering uses CPU workers and can take minutes at high sample counts. These tools give sampled estimates. Inspect the actual rough and verify the winding and meets before cutting.
+
+## Open and share files
+
+| Task                                                           | Where to start                                                         |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Read or write GCS, GemCad ASC, GemCad GEM or Pleochroma PSDD   | **File → Open project** and **File → Export design**                   |
+| Reconstruct a closed convex OBJ, STL or DXF as editable facets | **File → Open project**, then **Design details** to review assumptions |
+| Search a local folder, ZIP or DataVue II collection            | **File → Browse folder**                                               |
+| View a DataVue thumbnail or line drawing                       | **File → Browse folder → Drawings** or drop a `.thb` or `.wmf` file    |
+| Import or export `materials.xml` and lighting PNGs             | **Tools → Material and lighting**                                      |
+| Save a GCS design with its custom light                        | **File → Export design → .gcs → Download design and light ZIP**        |
+| Export models, images and animations                           | **Export** offers OBJ, STL, DXF, PNG and GIF                           |
+| Transfer every editable project setting                        | **Export → Project · OGS**                                             |
+
+Keep the original when converting. A mesh has no cutting order, so reconstructed tiers are estimates. DataVue is read-only. PSDD relationships become fixed cuts. GemCad omits some finish and visibility information. Read the [format guide and loss table](docs/exchange.md) before exchanging a working design.
+
+The [interoperability study](research/README.md) covers public samples, a desktop return test and a DataVue II collection. It includes an independent file scanner, the STO directory and THB polygon layouts, measurements of the GEM scale convention and an independent comparison of six desktop exports. The repository excludes external designs and proprietary software.
+
+## Work offline
+
+On the [hosted site](https://opengemstudio.com/), choose **Help → Download offline app**. Open the saved `OpenGemStudio.html` directly in your browser. The single file includes the studio, both WebAssembly modules, workers, fonts, the research paper and license notices. The offline copy can open a design, render a crystal, browse a collection and generate a PDF with no network connection.
+
+Use **Export → Project · OGS** to move work between the hosted and offline copies. Each has separate local storage. If you used the former GitHub Pages address, export projects from an open tab there before refreshing and open the `.ogs` files on opengemstudio.com. Some browsers disable storage for local files. **Design library → Recent** keeps up to 16 recovery copies when storage is available. If another tab saves a conflicting edit, the studio keeps your changes in a separate copy. Download important projects before clearing site data or leaving a private session.
 
 ## Workbench
 
-- **Faceting** — Rectangular starting stock, custom gears, symmetrical and arbitrary positions, mirroring, fractional indices, vertex and edge meetpoints, fine adjustment and jump-to-meet.
-- **Editing** — Reorder tiers, hide cuts, mark preforms, check the surface area of a facet, frost or polish it, adjust notes and undo or redo applied changes. Rotate or reflect a design, resize the girdle, scale the outline or change tangent ratios independently.
-- **Materials** — Choose from 16 presets or set the refractive index, dispersion, RGB or HSL color, clarity, density and specific gravity. Save custom presets. Inspect angle rings, highlight leakage or illuminate the model with a local panorama.
-- **Analysis** — Trace a light path and inspect incidence angles, plot performance across two tilt axes, compare a grid of candidate cuts and calculate size, estimated weight and yield.
-- **Outputs** — Printable cutting sheets with vector diagrams, CSV, PNG, animated GIF, OBJ, STL and DXF. Select **Print / PDF** and use your browser’s PDF destination for a PDF copy. On a phone, switch between illustrated views above the tier list.
-
-## Project data
-
-Use **File → Make a copy** to explore a variation. **Design library → Recent** holds up to 16 projects in this browser’s local storage when available. From there you can copy, download or remove individual designs. To remove the current one, open another first. If the studio detects that a different tab saved a conflicting edit, it keeps your changes in a separate copy.
-
-Clearing site data or using a private window can remove recovery copies. Download important work as `.ogs` files. The format is [versioned JSON](docs/model.md#project-files). Projects include a reduced copy of any custom lighting panorama you load. To exclude it, choose **Remove panorama** before saving.
-
-OpenGemStudio is an independent implementation informed by the [public Gem Cut Studio documentation](https://gemcutstudio.com/documentation/) and [screenshots](https://gemcutstudio.com/screenshots/). It uses original code and examples. It does not read or write Gem Cut Studio, GemCad or Datavue files. The renderer and analysis are idealized estimates. Verify the diagram, winding and meets before cutting valuable rough.
+- **Faceting.** Rectangular stock, custom gears, repeating or arbitrary indices, mirroring, fractional teeth, meetpoints on vertices and edges, fine adjustment and jump-to-meet.
+- **Editing.** Combine compatible cuts, reorder and hide tiers, mark preforms, inspect facet area, frost individual faces and undo or redo edits. Rotate, reflect, resize the girdle, scale the outline or adjust crown and pavilion tangent ratios independently.
+- **Lighting and analysis.** Use 16 editable studio presets, personal materials, custom panoramas and lighting discs. Trace light paths, inspect incidence angles, plot tilt on both axes, compare a grid of candidate cuts and calculate weight and yield.
+- **Instructions.** Use clockwise or GCS pavilion numbering, include starting stock, add attribution and recommendations and choose an Illustrated, Classic or Compact layout with labeled vector diagrams.
 
 ## Run locally
 
@@ -44,7 +65,7 @@ npm ci
 npm run dev
 ```
 
-The development server prints the local URL. To test the generated static site, run `npm run build` and then `npm run preview`.
+The server prints the local URL. For a production build use `npm run build` followed by `npm run preview`.
 
 ## Test
 
@@ -55,14 +76,31 @@ npx playwright install chromium webkit firefox
 npm run test:e2e
 ```
 
-The build includes a strict TypeScript check. The browser suite runs against the compiled site and checks real project round-trips, downloads, optical tools, printing, phone layouts and offline use in Chromium, WebKit and Firefox. The two-finger zoom test uses Chromium’s multitouch driver. Set `STUDIO_URL` to a deployed site ending in a slash to run the browser suite there.
+The build runs a strict TypeScript check. The browser suite exercises editing, file round trips, downloads, optical tools, printing, phone layouts and offline use in Chromium, WebKit and Firefox. The multitouch test uses Chromium's input driver. Local file handles use an in-memory stand-in so tests never overwrite personal files. Set `STUDIO_URL` to a deployed site ending in a slash to test it. [Optional larger studies](research/README.md) run separately.
+
+### Rebuild the optical modules
+
+The two modules in [src/optics/bindings](src/optics/bindings) are checked in, so Rust is optional for a normal web build. The main module contains the spectral engine and legacy readers. The second includes the PSDD solver and loads on demand. To rebuild from [the Rust adapter](optics/src) we used Rust 1.100.1, the locked dependencies and wasm-bindgen 0.2.131.
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+export RUSTUP_TOOLCHAIN=1.100.1
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+npm run optics
+npm test
+npm run build
+```
+
+The module build also updates third-party notices. Rebuild and commit the generated bindings with any changes to the adapter or lockfile.
 
 ## Host it
 
-Serve the contents of `dist/` over HTTP or HTTPS on a static host. Assets use relative URLs, so the same build can run at the root of a domain or in a subdirectory. The build also creates `dist/OpenGemStudio.html`, a standalone copy for offline use.
+Serve `dist/` over HTTPS using any static host. Relative asset URLs work at a domain root or in a subdirectory. The build includes the standalone HTML and the [research paper](research/OpenGemStudio-interoperability.pdf).
 
-For a GitHub fork, `npm run deploy` builds the app and publishes the generated tree to the `gh-pages` branch of **origin**. It uses a temporary Git index and a normal push. Select that branch and the root directory in the repository's [Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Future deployments use the same command.
+For a GitHub fork, `npm run deploy` builds the app and pushes the generated tree to the `gh-pages` branch of **origin**. Select that branch and the root directory in [Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Future deployments use the same command. The publisher preserves the `CNAME` created by Pages settings on that branch. A fork can use its own domain without editing the app.
 
-## License
+## License and acknowledgments
 
-[MIT](LICENSE). Bundled libraries, icons and fonts retain their [respective licenses](public/THIRD_PARTY_NOTICES.txt). After changing runtime dependencies, check the package list in `scripts/notices.sh` and run `npm run notices`.
+OpenGemStudio is an independent MIT-licensed project informed by [Gem Cut Studio's public documentation](https://gemcutstudio.com/documentation/), [screenshots](https://gemcutstudio.com/screenshots/), open implementations and file-level experiments. It has no affiliation with the original application. [Pleochroma](https://github.com/suitable-name/pleochroma) supplies the spectral renderer, format readers and PSDD solver. The studio includes original examples and conversion code.
+
+[MIT license](LICENSE). Libraries, icons and fonts retain their [respective licenses](public/THIRD_PARTY_NOTICES.txt). When changing runtime dependencies, check the list in `scripts/notices.sh` and run `npm run notices`.

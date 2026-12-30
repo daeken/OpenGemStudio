@@ -85,3 +85,27 @@ it('round-trips large valid notes even with multi-byte text and control characte
   expect(new TextEncoder().encode(file).byteLength).toBeGreaterThan(2_000_000)
   expect(deserialize(file)).toEqual(d)
 })
+
+it('keeps projects with large preforms readable, declining edits over the file limit', () => {
+  const base = blank()
+  const tier = { ...examples[0].tiers[6], hidden: true }
+  const body = (n: number) => ({
+    ...base,
+    tiers: Array.from({ length: n }, (_, i) => ({
+      ...tier,
+      id: 'T' + i,
+      note: '\u0001'.repeat(2000),
+    })),
+  })
+  const project = (n: number) => ({
+    ...body(n),
+    exchange: { gear: 96, mirror: false, reference: 0, symmetry: 1, preform: body(n) },
+  })
+  const large = project(328)
+  const file = serialize(large)
+  expect(file.startsWith('{"format":')).toBe(true)
+  expect(deserialize(file)).toEqual(large)
+  const huge = project(339)
+  expect(() => parseDesign(huge)).toThrow(/8 MB/)
+  expect(() => serialize(huge)).toThrow(/8 MB/)
+})

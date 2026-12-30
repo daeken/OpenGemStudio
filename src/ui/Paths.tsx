@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Crosshair, Lightbulb, RotateCcw, Trash2 } from 'lucide-react'
 import { camera, crownView, profileView, world } from '../core/camera'
-import { indexLabel } from '../core/gear'
+import { indexLabel, indexSign } from '../core/gear'
 import { add, basis, clamp, lerp, mul, RAD, sub, TAU, type Vec } from '../core/math'
 import { criticalAngle, Tracer, type Interaction } from '../core/optics'
 import type { Mesh, View } from '../core/types'
@@ -307,7 +307,12 @@ export function PathsDialog({ ws }: ToolProps) {
                     <strong>{s.event}</strong>
                     <ArrowRight />
                     <span>
-                      {t ? t.label + (t.angle ? ' · ' + indexLabel(f.index, d.gear) : '') : 'Rough'}
+                      {t
+                        ? t.label +
+                          (t.angle
+                            ? ' · ' + indexLabel(indexSign(t, ws.prefs.gcs) * f.index, d.gear)
+                            : '')
+                        : 'Rough'}
                     </span>
                     <b>{s.incidence.toFixed(2)}°</b>
                   </button>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import { droppedCollection } from '../exchange/catalog'
 import { X } from 'lucide-react'
 import { Header, MobileNav, Status } from './Header'
 import { Editor } from './Editor'
@@ -10,6 +11,24 @@ import { useWorkspace } from './workspace'
 export function App() {
   const ws = useWorkspace()
   const [drop, setDrop] = useState(false)
+  const active = useRef<AbortController | null>(null)
+  async function dropped(transfer: DataTransfer) {
+    active.current?.abort()
+    const controller = new AbortController()
+    active.current = controller
+    try {
+      const { files, folder } = await droppedCollection(transfer, controller.signal)
+      if (controller.signal.aborted) return
+      if (folder || files.length > 1) ws.browseFiles(files)
+      else if (files.length === 1) await ws.loadFile(files[0])
+      else ws.setMessage('Select the folder in File → Browse folder.')
+    } catch (e) {
+      if (!controller.signal.aborted)
+        ws.setMessage(
+          e instanceof Error ? e.message : 'Could not read this folder. Try File → Browse folder.',
+        )
+    }
+  }
   return (
     <div
       className={'app ' + (ws.wide ? 'wide' : '')}
@@ -23,10 +42,10 @@ export function App() {
         if (e.relatedTarget === null) setDrop(false)
       }}
       onDrop={(e) => {
-        if (e.dataTransfer.files.length) {
+        if (e.dataTransfer.files.length || e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
           setDrop(false)
-          void ws.loadFile(e.dataTransfer.files[0])
+          void dropped(e.dataTransfer)
         }
       }}
     >
@@ -39,7 +58,7 @@ export function App() {
       <Status ws={ws} />
       <MobileNav ws={ws} />
       <Tools ws={ws} />
-      {drop && <div className="drop-file">Drop an .ogs project to open</div>}
+      {drop && <div className="drop-file">Drop a design, folder or ZIP to open</div>}
       {ws.message && (
         <button role="status" className="toast" onClick={() => ws.setMessage('')}>
           {ws.message}

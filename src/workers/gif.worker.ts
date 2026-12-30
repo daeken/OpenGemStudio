@@ -2,15 +2,26 @@ import { applyPalette, GIFEncoder, quantize } from 'gifenc'
 import { hexToRgb } from '../core/math'
 
 const encoder = GIFEncoder()
+
+export interface IndexedFrame {
+  indices: Uint8Array
+  palette: number[][]
+}
+export interface EncodedFrame {
+  bytes?: Uint8Array<ArrayBuffer>
+  frame?: IndexedFrame
+}
 interface Frame {
-  pixels: Uint8ClampedArray
+  pixels?: Uint8ClampedArray
+  cached?: IndexedFrame
   size: number
   background: string
   delay: number
   last: boolean
+  review: boolean
 }
-self.onmessage = ({ data }: MessageEvent<Frame>) => {
-  const { pixels, size, background, delay, last } = data
+
+function indexFrame(pixels: Uint8ClampedArray, background: string): IndexedFrame {
   const bg = hexToRgb(background)
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] < 255) {
@@ -20,10 +31,23 @@ self.onmessage = ({ data }: MessageEvent<Frame>) => {
     }
   }
   const palette = quantize(pixels, 256)
-  encoder.writeFrame(applyPalette(pixels, palette), size, size, { palette, delay, repeat: 0 })
+  return { palette, indices: applyPalette(pixels, palette) }
+}
+
+self.onmessage = ({ data }: MessageEvent<Frame>) => {
+  const { pixels, cached, size, background, delay, last, review } = data
+  const frame = cached ?? indexFrame(pixels!, background)
+  encoder.writeFrame(frame.indices, size, size, { palette: frame.palette, delay, repeat: 0 })
+  const result: EncodedFrame = {}
+  const transfer: Transferable[] = []
+  if (review && !cached) {
+    result.frame = frame
+    transfer.push(frame.indices.buffer as ArrayBuffer)
+  }
   if (last) {
     encoder.finish()
-    const bytes = encoder.bytes()
-    self.postMessage(bytes, { transfer: [bytes.buffer] })
-  } else self.postMessage(null)
+    result.bytes = encoder.bytes()
+    transfer.push(result.bytes.buffer)
+  }
+  self.postMessage(result, { transfer })
 }

@@ -135,7 +135,11 @@ export class Renderer {
     if (r.end === 'Limit') light = 0.13
     else if (r.end === 'Diffuse') light = 0.79
     else if (r.z > this.headZ) light = this.head[c]
-    else if (t.leakage && o.lighting !== 'Studio' && o.lighting !== 'Panorama')
+    else if (
+      t.leakage &&
+      o.lighting !== 'Studio' &&
+      (o.lighting !== 'Panorama' || o.panorama?.projection === 'dome')
+    )
       light = this.window[c]
     else light = this.sampleLight(r.px, r.py, r.pz, r.x, r.y, r.z, c)
     const reflected = this.sampleLight(h.x, h.y, h.z, h.rx, h.ry, h.rz, c)

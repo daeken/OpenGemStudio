@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Move3D, RefreshCcw } from 'lucide-react'
+import { Move3D, RefreshCcw, Rainbow } from 'lucide-react'
 import { crownView } from '../core/camera'
 import { fractionalCount } from '../core/gear'
 import { approx, mod, RAD } from '../core/math'
@@ -10,7 +10,7 @@ import type { Design, Side } from '../core/types'
 import { Actions, Dialog, Field, Numeric, Select, Slider, Toggle } from './controls'
 import { transforms } from './Header'
 import type { ToolProps } from './Projects'
-import { Drawing, Preview } from './Stone'
+import { Drawing, Preview, type SpectralState } from './Stone'
 
 function outlinePeriod(d: Design) {
   const girdle = d.tiers.filter((t) => t.angle === 90 && !t.hidden)
@@ -46,6 +46,7 @@ function RatioRow({
     (t) => !t.hidden && t.side === side && t.angle > 0 && t.angle < 90,
   )
   const [id, setId] = useState(angles[0]?.id)
+  const [fine, setFine] = useState(false)
   const tier = angles.find((t) => t.id === id)
   return (
     <div className="ratio-controls">
@@ -53,7 +54,20 @@ function RatioRow({
         label={side + ' ratio'}
         min={25}
         max={250}
-        step={0.01}
+        fine={fine}
+        wheel
+        extra={
+          <button
+            className="fine"
+            aria-label={'Fine ' + side.toLowerCase() + ' ratio'}
+            aria-pressed={fine}
+            onClick={() => setFine(!fine)}
+          >
+            Fine
+          </button>
+        }
+        step={fine ? 0.001 : 0.01}
+        digits={fine ? 3 : 2}
         value={value}
         onChange={onChange}
         unit="%"
@@ -78,8 +92,8 @@ function RatioRow({
             label={side + ' target angle'}
             min={ratioAngle(tier.angle, 0.25)}
             max={ratioAngle(tier.angle, 2.5)}
-            step={0.01}
-            digits={2}
+            step={fine ? 0.001 : 0.01}
+            digits={fine ? 3 : 2}
             value={ratioAngle(tier.angle, value / 100)}
             unit="°"
             onChange={(v) => onChange((Math.tan(v * RAD) * 100) / Math.tan(tier.angle * RAD))}
@@ -103,6 +117,8 @@ export function TransformDialog({ ws }: ToolProps) {
   const [rp, setRp] = useState(0)
   const [rc, setRc] = useState(0)
   const [solid, setSolid] = useState(false)
+  const [spectral, setSpectral] = useState(ws.liveOptics)
+  const [status, report] = useState<SpectralState>({ stage: 'Rendering' })
   const step = useMemo(() => outlinePeriod(d), [d])
   const roundRotation = (value: number) => (split && lock ? Math.round(value / step) * step : value)
   const next = useMemo(() => {
@@ -164,9 +180,41 @@ export function TransformDialog({ ws }: ToolProps) {
         <div className="stack">
           <div className="preview-stage transform-preview">
             {scene ? (
-              <Preview scene={scene} size={270} mode={solid ? 'Solid' : 'Render'} />
+              <Preview
+                scene={scene}
+                size={270}
+                mode={solid ? 'Solid' : 'Render'}
+                spectral={spectral && !solid ? next : undefined}
+                onSpectral={report}
+              />
             ) : (
               <p>Preview unavailable.</p>
+            )}
+            {!solid && (
+              <button
+                className="overlay-control transform-spectrum"
+                aria-label="Pleochroma transform preview"
+                aria-pressed={spectral}
+                onClick={() => setSpectral(!spectral)}
+                title={
+                  spectral && (status.stage === 'Fallback' || status.stage === 'Ready')
+                    ? status.name
+                    : 'Use Pleochroma for this preview'
+                }
+              >
+                <Rainbow />
+                <span>
+                  {!spectral
+                    ? 'Pleochroma'
+                    : status.stage === 'Ready'
+                      ? status.name
+                      : status.stage === 'Rendering'
+                        ? 'Tracing…'
+                        : status.stage === 'Moving'
+                          ? 'Moving · fast view'
+                          : 'Fast preview only'}
+                </span>
+              </button>
             )}
             <button className="overlay-control" onClick={() => setSolid(!solid)}>
               {solid ? 'Render' : 'Solid'}

@@ -2,14 +2,37 @@ import { lights } from './designs'
 import { skyLength } from './panorama'
 import { approx } from './math'
 import { build } from './mesh'
-import type { Design, Material, RenderOptions, Tier } from './types'
+import { creditLabels } from './types'
+import type {
+  Design,
+  DesignDetails,
+  ExchangeMetadata,
+  Material,
+  RenderOptions,
+  Tier,
+  Spectrum,
+} from './types'
 
 export const limits = { tiers: 512, planes: 1536, gear: 512, bytes: 8_000_000 }
 export const fileType = 'OpenGemStudio'
 export const version = 1
 
+function fits(text: string) {
+  // JSON escaping ensures at most three UTF-8 bytes per UTF-16 code unit.
+  return (
+    text.length * 3 <= limits.bytes ||
+    (text.length <= limits.bytes && new TextEncoder().encode(text).length <= limits.bytes)
+  )
+}
+
 export function serialize(design: Design) {
-  return JSON.stringify({ format: fileType, version, design }, null, 2) + '\n'
+  const project = { format: fileType, version, design }
+  const text = JSON.stringify(project, null, 2) + '\n'
+  if (fits(text)) return text
+  // A compact file close to the limit may have arrived without indentation.
+  const compact = JSON.stringify(project)
+  if (fits(compact)) return compact
+  throw new Error('The project would exceed 8 MB. Shorten notes or remove a lighting image first.')
 }
 
 function ensure(value: unknown, field: string): asserts value {
@@ -60,10 +83,14 @@ function parseRender(raw: unknown): RenderOptions {
   let panorama: RenderOptions['panorama']
   if (r.panorama !== undefined) {
     const rawMap = object(r.panorama)
-    const rgb = str(rawMap.rgb, 'panorama data', skyLength)
-    ensure(rgb.length === skyLength && /^[A-Za-z0-9+/]+$/.test(rgb), 'panorama data')
+    const dome = rawMap.projection === 'dome'
+    ensure(dome || rawMap.projection === undefined, 'map projection')
+    const length = dome ? 2 * skyLength : skyLength
+    const rgb = str(rawMap.rgb, 'panorama data', length)
+    ensure(rgb.length === length && /^[A-Za-z0-9+/]+$/.test(rgb), 'panorama data')
     panorama = {
       rgb,
+      ...(dome && { projection: 'dome' as const, name: str(rawMap.name, 'map name', 96) }),
       rotation: num(rawMap.rotation, 'panorama rotation', -180, 180),
       exposure: num(rawMap.exposure, 'panorama exposure', -4, 4),
     }
@@ -106,8 +133,19 @@ function parseTier(raw: unknown, gear: number): Tier {
   )
   const angle = num(t.angle, 'angle', 0, 90)
   ensure(angle > 0 || (indices.length === 1 && indices[0] === 0), 'horizontal facet')
+  let named: Tier['named']
+  if (t.named !== undefined) {
+    ensure(Array.isArray(t.named) && t.named.length <= limits.gear, 'facet names')
+    named = t.named
+      .map((p): [number, string] => {
+        ensure(Array.isArray(p) && p.length === 2, 'facet name')
+        return [num(p[0], 'named index', 0, gear), str(p[1], 'facet name', 120)]
+      })
+      .filter(([i]) => indices.some((j) => approx(i, j)))
+  }
   return {
     id,
+    ...(named?.length && { named }),
     label: str(t.label, 'tier name', 24),
     side,
     angle,
@@ -120,6 +158,88 @@ function parseTier(raw: unknown, gear: number): Tier {
   }
 }
 
+const infoKeys = ['header1', 'date', 'shape', 'ri_min', 'ri_max', 'size_min', 'size_max'] as const
+function parseDetails(raw: unknown): DesignDetails {
+  const e = object(raw),
+    info = object(e.info)
+  const credits = e.credits === undefined ? {} : object(e.credits)
+  ensure(Array.isArray(e.headers) && e.headers.length <= 8, 'headings')
+  const attribution = Object.keys(creditLabels).filter((k) => credits[k])
+  return {
+    headers: e.headers.map((x) => str(x, 'heading', 2000)),
+    info: Object.fromEntries(
+      infoKeys
+        .filter((k) => !!info[k])
+        .map((k) => [k, str(info[k], k, k === 'header1' ? 2000 : 256)]),
+    ),
+    ...(attribution.length && {
+      credits: Object.fromEntries(attribution.map((k) => [k, str(credits[k], k, 6000)])),
+    }),
+  }
+}
+
+function parseExchange(raw: unknown, allowPreform: boolean): ExchangeMetadata {
+  const e = object(raw)
+  const g = e.gcsIndex
+  const surface = e.surface
+  ensure(
+    surface === undefined || surface === 'obj' || surface === 'stl' || surface === 'dxf',
+    'mesh type',
+  )
+  ensure(allowPreform || e.preform === undefined, 'nested preform')
+  ensure(
+    e.warnings === undefined || (Array.isArray(e.warnings) && e.warnings.length <= 24),
+    'import warnings',
+  )
+  ensure(g === undefined || (Array.isArray(g) && g.length === 3), 'saved gear settings')
+  return {
+    ...(e.warnings !== undefined && {
+      warnings: e.warnings.map((w) => str(w, 'import note', 512)),
+    }),
+    ...(surface !== undefined && { surface }),
+    ...(e.diameter !== undefined && {
+      diameter: num(e.diameter, 'imported girdle diameter', 0.00001, 1e6),
+    }),
+    ...(e.preform !== undefined && { preform: parseBody(e.preform, false) }),
+    ...(g !== undefined && {
+      gcsIndex: [
+        num(g[0], 'base', -1e5, 1e5),
+        num(g[1], 'symmetry setting', 0, 1e5, true),
+        num(g[2], 'mirror setting', 0, 1e5, true),
+      ],
+    }),
+    ...(e.lightingModel !== undefined && {
+      lightingModel: str(e.lightingModel, 'lighting name', 96),
+    }),
+    gear: num(e.gear, 'signed gear', -limits.gear, limits.gear, true),
+    reference: num(e.reference, 'reference index', -100000, 100000),
+    symmetry: num(e.symmetry, 'symmetry', 1, limits.gear, true),
+    mirror: flag(e.mirror),
+  }
+}
+
+export function parseSpectrum(raw: unknown): Spectrum {
+  const s = object(raw),
+    a = s.orientation
+  ensure(a === null || (Array.isArray(a) && a.length === 3), 'crystal orientation')
+  return {
+    preset: str(s.preset, 'spectral material', 100),
+    lighting: str(s.lighting, 'spectral lighting', 100),
+    orientation:
+      a === null
+        ? null
+        : [
+            num(a[0], 'axis tilt', 0, 180),
+            num(a[1], 'axis azimuth', 0, 360),
+            num(a[2], 'rotation', 0, 360),
+          ],
+    exposure: num(s.exposure, 'exposure', -5, 5),
+    strength: num(s.strength, 'absorption', 0, 10),
+    lightYaw: num(s.lightYaw, 'light azimuth', 0, 360),
+    lightPitch: num(s.lightPitch, 'light elevation', -90, 90),
+  }
+}
+
 export function checkDesign(design: Design) {
   ensure(design.tiers.length <= limits.tiers, 'tier count')
   ensure(design.tiers.reduce((a, t) => a + t.indices.length, 0) <= limits.planes, 'facet count')
@@ -128,6 +248,13 @@ export function checkDesign(design: Design) {
 }
 
 export function parseDesign(raw: unknown): Design {
+  const design = parseBody(raw, true)
+  // A second body, large notes or XML escaping can outgrow the original input.
+  // Check the canonical file before accepting it into local history.
+  serialize(design)
+  return design
+}
+function parseBody(raw: unknown, allowPreform: boolean): Design {
   const d = object(raw)
   const gear = num(d.gear, 'index gear', 3, limits.gear, true)
   ensure(Array.isArray(d.rough) && d.rough.length === 3, 'rough dimensions')
@@ -143,14 +270,16 @@ export function parseDesign(raw: unknown): Design {
     tiers: d.tiers.map((t) => parseTier(t, gear)),
     material: parseMaterial(d.material),
     render: parseRender(d.render),
+    ...(d.details !== undefined && { details: parseDetails(d.details) }),
+    ...(d.exchange !== undefined && { exchange: parseExchange(d.exchange, allowPreform) }),
+    ...(d.spectrum !== undefined && { spectrum: parseSpectrum(d.spectrum) }),
   }
   checkDesign(design)
   return design
 }
 
 export function deserialize(text: string) {
-  if (text.length > limits.bytes || new TextEncoder().encode(text).byteLength > limits.bytes)
-    throw new Error('This file exceeds the 8 MB project limit.')
+  if (!fits(text)) throw new Error('This file exceeds the 8 MB project limit.')
   let data: unknown
   try {
     data = JSON.parse(text)

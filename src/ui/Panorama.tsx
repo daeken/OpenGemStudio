@@ -1,34 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
-import { packPanorama, unpackPanorama, skyHeight, skyWidth } from '../core/panorama'
+import { Download, ImagePlus, Sun, Trash2 } from 'lucide-react'
+import { unpackPanorama, skyHeight, skyWidth } from '../core/panorama'
+import { download } from '../core/export'
+import { lightName, lightPng, readMap } from '../exchange/lighting'
 import type { RenderOptions } from '../core/types'
 import { IconButton, Slider } from './controls'
 
 const accepted = ['image/png', 'image/jpeg', 'image/webp']
-async function readMap(file: File) {
-  if (!accepted.includes(file.type) || file.size > 16_000_000)
-    throw new Error('Choose a JPEG, PNG or WebP image up to 16 MB.')
-  const url = URL.createObjectURL(file)
-  try {
-    const img = new Image()
-    img.src = url
-    try {
-      await img.decode()
-    } catch {
-      throw new Error('Could not read this image. Try a JPEG, PNG or WebP panorama.')
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = skyWidth
-    canvas.height = skyHeight
-    const context = canvas.getContext('2d', { alpha: false })!
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(img, 0, 0, skyWidth, skyHeight)
-    return packPanorama(context.getImageData(0, 0, skyWidth, skyHeight).data)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
-
 export function PanoramaEditor({
   options,
   render,
@@ -42,18 +20,20 @@ export function PanoramaEditor({
 }) {
   const map = options.panorama
   const input = useRef<HTMLInputElement>(null)
+  const light = useRef<HTMLInputElement>(null)
+  const height = map?.projection === 'dome' ? skyWidth : skyHeight
   const preview = useRef<HTMLCanvasElement>(null)
   const [error, setError] = useState('')
   useLayoutEffect(() => {
     if (!preview.current || !map) return
-    const data = new ImageData(unpackPanorama(map), skyWidth, skyHeight)
+    const data = new ImageData(unpackPanorama(map), skyWidth, height)
     preview.current.getContext('2d')?.putImageData(data, 0, 0)
   }, [map?.rgb])
-  async function load(file: File) {
+  async function load(file: File, dome = false) {
     setError('')
     setBusy(true)
     try {
-      const panorama = await readMap(file)
+      const panorama = await readMap(file, dome)
       render({ lighting: 'Panorama', panorama })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load panorama.')
@@ -82,7 +62,7 @@ export function PanoramaEditor({
             <canvas
               ref={preview}
               width={skyWidth}
-              height={skyHeight}
+              height={height}
               role="img"
               aria-label="Lighting panorama"
             />
@@ -112,10 +92,45 @@ export function PanoramaEditor({
             </IconButton>
           )}
         </div>
+        <input
+          type="file"
+          hidden
+          ref={light}
+          aria-label="Load GCS light PNG"
+          accept="image/png,.png"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            if (file) void load(file, true)
+          }}
+        />
+        <div className="row">
+          <button className="btn" disabled={busy} onClick={() => light.current?.click()}>
+            <Sun />
+            GCS light
+          </button>
+          {map && (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                void lightPng(map)
+                  .then((blob) => download(lightName(map) + '.png', blob))
+                  .catch(() => setError('The browser could not encode a lighting model.'))
+              }
+            >
+              <Download />
+              RGB PNG
+            </button>
+          )}
+        </div>
         <p>
-          {map
-            ? 'A 256 × 128 copy is included in this project.'
-            : 'Use a 2∶1 panorama for custom lighting. The project will include a small copy.'}
+          {map?.projection === 'dome'
+            ? map.name + ' · 256 × 256. RGB PNG includes rotation and exposure.'
+            : map
+              ? 'A 256 × 128 copy is included in the project. RGB PNG exports the front hemisphere as a GCS light.'
+              : 'Choose a 2∶1 panorama or a 256 × 256 PNG from LightingModels. A copy is saved in this project.'}
         </p>
         {error && (
           <p role="alert" className="warning">

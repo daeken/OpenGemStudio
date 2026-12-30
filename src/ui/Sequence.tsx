@@ -17,7 +17,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { indexLabel } from '../core/gear'
+import { TierNote } from './TierNote'
+import { indexList } from '../core/sheet'
+export { indexList }
 import { criticalAngle } from '../core/optics'
 import type { Side, Tier } from '../core/types'
 import { IconButton, Menu, type MenuItems } from './controls'
@@ -47,14 +49,6 @@ export function SideIcon({ side }: { side: Side }) {
       )}
     </svg>
   )
-}
-
-export function indexList(tier: Tier, gear: number) {
-  return tier.angle === 0
-    ? tier.side === 'Crown'
-      ? 'Table'
-      : 'Culet'
-    : tier.indices.map((n) => indexLabel(n, gear)).join(' ')
 }
 
 export function tierItems(ws: Workspace, t: Tier): MenuItems {
@@ -254,8 +248,11 @@ export function Sequence({ ws }: { ws: Workspace }) {
                           ) : null}
                         </strong>
                         <span>{row.angle.toFixed(ws.prefs.precision)}°</span>
-                        <span className="index-values">{indexList(row, design.gear)}</span>
+                        <span className="index-values">
+                          {indexList(row, design.gear, ws.prefs.gcs)}
+                        </span>
                       </button>
+                      {active && <TierNote ws={ws} tier={t} />}
                       <Menu
                         label={t.label + ' actions'}
                         className="row-menu icon-button"

@@ -16,8 +16,11 @@ import { PathsDialog } from './Paths'
 import { TiltDialog } from './Tilt'
 import { OptimizerDialog } from './Optimizer'
 import { ExportDialog } from './Export'
+import { ExchangeDialog } from './Exchange'
+import { FolderDialog } from './Folder'
 import { HelpDialog } from './Help'
 import './tools.css'
+import { SpectralDialog } from './Spectral'
 
 export function Tools({ ws }: ToolProps) {
   switch (ws.tool) {
@@ -54,6 +57,12 @@ export function Tools({ ws }: ToolProps) {
       return <OptimizerDialog ws={ws} />
     case 'export':
       return <ExportDialog ws={ws} />
+    case 'exchange':
+      return <ExchangeDialog ws={ws} />
+    case 'spectral':
+      return <SpectralDialog ws={ws} />
+    case 'folder':
+      return <FolderDialog ws={ws} />
     case 'about':
     case 'help':
       return <HelpDialog ws={ws} />

@@ -1,0 +1,129 @@
+{
+  "samples": [
+    {
+      "repo": "loydb/GCSViewer",
+      "sha": "f278a300f39627aedc19fb643abc702585ce8fe6",
+      "path": "docs/Implaid.gcs",
+      "url": "https://raw.githubusercontent.com/loydb/GCSViewer/f278a300f39627aedc19fb643abc702585ce8fe6/docs/Implaid.gcs",
+      "sha256": "793eb802ed689d43ef6ddf3afd2f29d896bd0d301ca284582dd13e1c4edecfb7"
+    },
+    {
+      "repo": "loydb/GCSViewer",
+      "sha": "f278a300f39627aedc19fb643abc702585ce8fe6",
+      "path": "docs/demo.gcs",
+      "url": "https://raw.githubusercontent.com/loydb/GCSViewer/f278a300f39627aedc19fb643abc702585ce8fe6/docs/demo.gcs",
+      "sha256": "f994f989c749bad6a570e99bc592315958801b0a667bf8f92b520e254f4b3841"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/Compear125.asc",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/Compear125.asc",
+      "sha256": "839ba55fba0f761f7eb2fbf84c6c66562de36726eeaf7682250925742a015a72"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/Compear125.gem",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/Compear125.gem",
+      "sha256": "eba14013bfcf1125b953752f8a28eb4ddbbf144f9e5e69dc46a528edf8513eea"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/CubeIllusionTri.asc",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/CubeIllusionTri.asc",
+      "sha256": "2605f9c4a2127f330c7a9f61256323ce481b6b6aaab6f00aab9ca3bf79a02b39"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/CubeIllusionTri.gem",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/CubeIllusionTri.gem",
+      "sha256": "b3e639fe98ebfd11eb1a6928c394cd0c53cd692bdedbc6f1517cc5fa8cfece13"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/SRB.asc",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/SRB.asc",
+      "sha256": "51dfe1e3040d1322506e01078660abc76b6ccbb7178f757e07f5f075b0f16f99"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/SRB.gem",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/SRB.gem",
+      "sha256": "76ab8cb76ff6fe28cb772d28c706f6168d68710038852e1d5c7e2d40fe73ec8c"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/Turkey.asc",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/Turkey.asc",
+      "sha256": "3f6927f45492eb4146d999be89ad1c4f67dce585addbb3db4d5eebc1829bee44"
+    },
+    {
+      "repo": "mbparker/gemcad-file-reader",
+      "sha": "4257e4018163a5f7d663c6daa656953fb1cfc5a5",
+      "path": "Samples/Turkey.gem",
+      "url": "https://raw.githubusercontent.com/mbparker/gemcad-file-reader/4257e4018163a5f7d663c6daa656953fb1cfc5a5/Samples/Turkey.gem",
+      "sha256": "3abf68ee52372a17cb1f9eb30b2baedf00e0db20900620214472e6bf4d486faf"
+    },
+    {
+      "repo": "yuyou-dev/OpenGemCutting",
+      "sha": "7bc45f72058b3336b49e7b0361dcb732934cd432",
+      "path": "src/domain/fixtures/astryx-star.asc",
+      "url": "https://raw.githubusercontent.com/yuyou-dev/OpenGemCutting/7bc45f72058b3336b49e7b0361dcb732934cd432/src/domain/fixtures/astryx-star.asc",
+      "sha256": "6cde3ed16f372b28e2f426162d39d30932ca614965ae53e2b2dde9b9587051e0"
+    },
+    {
+      "repo": "yuyou-dev/OpenGemCutting",
+      "sha": "7bc45f72058b3336b49e7b0361dcb732934cd432",
+      "path": "src/domain/formats/fixtures/gcs-1.1-edited.gcs",
+      "url": "https://raw.githubusercontent.com/yuyou-dev/OpenGemCutting/7bc45f72058b3336b49e7b0361dcb732934cd432/src/domain/formats/fixtures/gcs-1.1-edited.gcs",
+      "sha256": "54f58740a931106c479aef656039e94c5495349fdaeb1e236a80bd8dabb4eacf"
+    },
+    {
+      "repo": "yuyou-dev/OpenGemCutting",
+      "sha": "7bc45f72058b3336b49e7b0361dcb732934cd432",
+      "path": "src/domain/formats/fixtures/gcs-1.1-resaved.gcs",
+      "url": "https://raw.githubusercontent.com/yuyou-dev/OpenGemCutting/7bc45f72058b3336b49e7b0361dcb732934cd432/src/domain/formats/fixtures/gcs-1.1-resaved.gcs",
+      "sha256": "663289e2cf8a6c383cd9d9a608a914946386e7e547b516a2e60810d3361bf1b4"
+    },
+    {
+      "repo": "yuyou-dev/OpenGemCutting",
+      "sha": "7bc45f72058b3336b49e7b0361dcb732934cd432",
+      "path": "src/domain/formats/fixtures/smallest-square.asc",
+      "url": "https://raw.githubusercontent.com/yuyou-dev/OpenGemCutting/7bc45f72058b3336b49e7b0361dcb732934cd432/src/domain/formats/fixtures/smallest-square.asc",
+      "sha256": "b8d7cf3feed590745a48bccd2f8b2038044ce9bae6f0bcdb3625bb9da7896fa5"
+    },
+    {
+      "repo": "suitable-name/pleochroma",
+      "sha": "a63830b36430692dd994e10de636cb887f6132b1",
+      "path": "crates/pleochroma-cut-core/src/design/girdle_level/iris.asc",
+      "url": "https://raw.githubusercontent.com/suitable-name/pleochroma/a63830b36430692dd994e10de636cb887f6132b1/crates/pleochroma-cut-core/src/design/girdle_level/iris.asc",
+      "sha256": "ed8f059ccf1e4c7dd916dd50180676bb7513f551363b631337d156189c72d097"
+    },
+    {
+      "repo": "suitable-name/pleochroma",
+      "sha": "a63830b36430692dd994e10de636cb887f6132b1",
+      "path": "crates/pleochroma-cut-core/src/design/girdle_level/pentalume.asc",
+      "url": "https://raw.githubusercontent.com/suitable-name/pleochroma/a63830b36430692dd994e10de636cb887f6132b1/crates/pleochroma-cut-core/src/design/girdle_level/pentalume.asc",
+      "sha256": "34eb668e4d95be6ac0bfd25df5cb9e292f572c809ceeb08be11cf1b9efa18ac5"
+    },
+    {
+      "repo": "suitable-name/pleochroma",
+      "sha": "a63830b36430692dd994e10de636cb887f6132b1",
+      "path": "crates/pleochroma-cut-core/src/explore/tests/fixtures/Pentalume_Sapphire.psdd",
+      "url": "https://raw.githubusercontent.com/suitable-name/pleochroma/a63830b36430692dd994e10de636cb887f6132b1/crates/pleochroma-cut-core/src/explore/tests/fixtures/Pentalume_Sapphire.psdd",
+      "sha256": "5bc2d97d89387518e05281027e9803f26432c54955fcdd8bb8db11df3fd783bc"
+    }
+  ],
+  "collection": {
+    "source": "https://archive.org/details/Datavue",
+    "name": "Datavue.zip",
+    "bytes": 5054304,
+    "sha256": "f8d44864aca308566f5eaa17399a95c9924593530d2947f40657c9d617365d99"
+  }
+}

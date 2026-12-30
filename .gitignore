@@ -1,4 +1,5 @@
 node_modules/
+optics/target/
 dist/
 coverage/
 .cache/

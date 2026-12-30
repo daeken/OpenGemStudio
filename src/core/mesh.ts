@@ -38,11 +38,20 @@ function block(size: Vec): Face[] {
   return faces
 }
 
+// A rounded legacy schedule can put two distinct meets less than 1e-8
+// apart. Using the UI equality threshold here merges their incident edges.
+// Keep support-plane classification and vertex sharing equally precise.
+const CLIP_EPS = 1e-11
+
 // Neighboring faces hold the very same point object for each vertex.
 // Canonicalize the small new cap rather than repeatedly scanning the whole mesh.
 function share(points: Vec[], p: Vec): Vec {
   for (const q of points) {
-    if (Math.abs(q[0] - p[0]) < EPS && Math.abs(q[1] - p[1]) < EPS && Math.abs(q[2] - p[2]) < EPS)
+    if (
+      Math.abs(q[0] - p[0]) < CLIP_EPS &&
+      Math.abs(q[1] - p[1]) < CLIP_EPS &&
+      Math.abs(q[2] - p[2]) < CLIP_EPS
+    )
       return q
   }
   points.push(p)
@@ -65,11 +74,12 @@ export function clip(faces: Face[], plane: Plane): Face[] {
       boundary = false
     for (const v of old) {
       const delta = dot(v, normal) - offset
-      if (delta > EPS) outside = true
-      else if (delta < -EPS) inside = true
+      if (delta > CLIP_EPS) outside = true
+      else if (delta < -CLIP_EPS) inside = true
       else boundary = true
     }
-    if (boundary) for (const v of old) if (Math.abs(dot(v, normal) - offset) <= EPS) share(cap, v)
+    if (boundary)
+      for (const v of old) if (Math.abs(dot(v, normal) - offset) <= CLIP_EPS) share(cap, v)
     if (!outside) {
       next.push(face)
       continue
@@ -83,12 +93,12 @@ export function clip(faces: Face[], plane: Plane): Face[] {
       const db = dot(b, normal) - offset
       // Treat vertices on the plane as shared. Interpolating them again would
       // create zero-length edges where several facets meet.
-      if ((da > EPS && db < -EPS) || (da < -EPS && db > EPS)) {
+      if ((da > CLIP_EPS && db < -CLIP_EPS) || (da < -CLIP_EPS && db > CLIP_EPS)) {
         const p = lerp(a, b, da / (da - db))
         const vertex = share(cap, p)
         if (vertex !== clipped[clipped.length - 1]) clipped.push(vertex)
       }
-      if (db <= EPS && b !== clipped[clipped.length - 1]) clipped.push(b)
+      if (db <= CLIP_EPS && b !== clipped[clipped.length - 1]) clipped.push(b)
       a = b
       da = db
     }
@@ -190,6 +200,13 @@ export function hasTier(mesh: Mesh | null, id: string) {
 export function carats(mesh: Mesh, design: Design) {
   return (mesh.volume * design.scale ** 3 * design.material.sg) / 200
 }
+/** GCS's file browser reports the longer span first, even on a sideways cut.
+ * Machine dimensions and the editing tools keep the original X and Y axes. */
+export function catalogRatio(mesh: Mesh) {
+  const [x, y] = mesh.size
+  return Math.max(x, y) / Math.min(x, y)
+}
+
 export const widthRatios = (mesh: Mesh) => {
   const [w, l, h] = mesh.size
   const [p, g, c] = mesh.sections
