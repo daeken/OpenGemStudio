@@ -2,7 +2,7 @@
 
 [Read the paper](OpenGemStudio-interoperability.pdf) · [Measured results](results.json) · [Inputs and digests](samples.json) · [Format guide](../docs/exchange.md)
 
-This directory records a file-level interoperability study for OpenGemStudio 0.2. The goal was to reconstruct the same convex body and understand which instructions and optical settings travel with it. The sources are published specifications, open implementations, data files and observations made using the normal controls of Gem Cut Studio 1.1.0 on macOS. We did not inspect the proprietary program's code. Downloaded archives were treated only as data.
+This directory records a file-level interoperability study for OpenGemStudio 0.2.1. The goal was to reconstruct the same convex body and understand which instructions and optical settings travel with it. The sources are published specifications, open implementations, data files and observations made using the normal controls of Gem Cut Studio 1.1.0 on macOS. We did not inspect the proprietary program's code. Downloaded archives were treated only as data.
 
 The paper distinguishes three kinds of evidence.
 
@@ -91,6 +91,22 @@ OGS_DATAVUE="$collection" OGS_SURFACES=1 OGS_SURFACE_REPORT="$work/surfaces.json
 
 The complete run can take tens of minutes. Omit `OGS_DV_ROUNDTRIP` entirely for an import-only check. [The test](../tests/datavue.test.ts) retains each stored schedule including duplicate and update records, collapses duplicate references to a single stored file and records catalog-only entries. For each comparison, every vertex of each normalized body is checked against all of the other body's face planes. Both maximum outward excess and relative volume error must be below 10⁻⁵. Matching vertices along a subdivided edge are unnecessary.
 
+### Two unusual instruction records
+
+`PC15015A.ASC` ends in 35 NUL bytes. The reader counts and discards only a run of NULs at the end of the file. In `PC30105.ASC`, line 8 ends with an empty instruction marker `G` and line 9 contains the words “Temporary centerpoint”. The open ASC reader flagged that line as free text. We interpret it as a continuation of the first tier's instructions. The import warning identifies the line for review.
+
+We decoded all 4,090 raw ASC payloads with the [0.2.0 adapter](https://github.com/daeken/OpenGemStudio/tree/be7f8270c975ccc0178e7a4aa0b585327d18264c/src/optics/bindings) and this revision. The only differences were the two diagnostics and that single tier note. We compared every other field directly, including the original angles, indices and offsets, before building solids. The [adapter](../optics/src/exchange.rs) tries the joined text separately and only copies a note onto an empty slot when the text matches exactly. [Synthetic tests](../tests/exchange.test.ts) cover the repair and a valid record immediately after the marker.
+
+To reproduce the comparison, point `stores` to an uncompressed directory containing the six `GA*.STO` files from the same collection. Use a Git checkout that includes the 0.2.0 commit. The [control](compare-notes.mjs) verifies the old adapter’s digest and runs both readers locally. Its output contains counts and digests.
+
+```sh
+node --experimental-strip-types research/compare-notes.mjs "$stores" > "$work/notes.json"
+```
+
+### Drawing and surface checks
+
+The browser and the Python audit track the [WMF object table](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/ea7c8077-111a-451e-8b99-181705f97cf4) independently. Both counted 41,086 solid fills, 20,434 strokes and 744 labels across 192 metafiles. The [viewer](../src/exchange/metafile.ts) maintains drawing order, reuses freed object numbers, treats null pens as invisible, keeps grouped polygons together and ignores the brush for polylines. It reads font size, weight and alignment and uses a local substitute. The counts check [drawing operations](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/cb1d4bfe-bfeb-4348-9e51-ba7f06096808), leaving font metrics and subpixel differences untested. Coverage extends only to the observed records.
+
 [The drawing study](../tests/drawings.study.test.ts) reads every THB and WMF. For each thumbnail, it finds an ASC with the same stem and packed timestamp. All 4,005 pairs met both conditions. The test checks that the file browser links each THB to a schedule from that revision. Of 192 WMF records, 170 link to a cut. Two of those links rely on a single candidate filename alone and the interface labels them as inferred. A drawing is insufficient evidence for a cut when the name points to more than one file. The fallback for a different collection is the newest same-stem schedule. The comparison uses the largest nearest-neighbor distance in both directions on the integer grid. It compares the complete multiset of undirected edge lists per face, then repeats after removing edges that collapse to one point. The browser's 4,112 previews and 112 inferred links count entries, including variants. The database count of 108 inferred links counts distinct catalog rows.
 
 The octant test in `audit.py` estimates outward orientation relative to the mean of the stored points, excluding slot zero. Its area vector is the sum of consecutive cross products. The component and area thresholds reduce the influence of quantization. The same collection was used to infer and check the rules, so the scores describe this distribution only. The WMF reader covers [selected drawing commands](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/cb1d4bfe-bfeb-4348-9e51-ba7f06096808). It does not invoke a system metafile viewer.
@@ -107,6 +123,7 @@ Run this after all optional stages. Inspect differences against the published re
 python research/audit.py "$work/samples" --desktop "$work/desktop" \
   --illustration "$work/pear.json" --sample-results "$work/sample-results.json" \
   --datavue "$collection" --collection-results "$work/dv-result.json" \
+  --note-control "$work/notes.json" \
   --drawing-results "$work/drawings.json" --surface-results "$work/surfaces.json" \
   --library-results "$work/library-values.json" > "$work/results.json"
 diff -u research/results.json "$work/results.json"

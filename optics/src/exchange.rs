@@ -192,6 +192,74 @@ fn gem(raw: &GemDesign) -> Result<Value, String> {
     s.tiers = groups.into_iter().map(|(_, t)| t).collect();
     Ok(schedule(s))
 }
+// Some archived schedules have a line break immediately after an empty
+// G (instruction) marker. Ask the open reader about the original first.
+// Only rejoin lines it explicitly classified as ignored free text. Keep
+// the original geometry and accept only an exact assignment of the text
+// to previously empty note fields. All ambiguous cases retain the warning.
+fn wrapped_notes(text: &str, d: &mut AscSchedule) {
+    let warnings: std::collections::BTreeMap<usize, usize> = d
+        .warnings
+        .iter()
+        .enumerate()
+        .filter_map(|(index, w)| {
+            let (n, _) = w
+                .strip_prefix("line ")?
+                .split_once(": ignored free text inside or after an 'a' record:")?;
+            Some((n.parse().ok()?, index))
+        })
+        .collect();
+    if warnings.is_empty() {
+        return;
+    }
+    let mut trial = String::with_capacity(text.len());
+    let mut pending = Vec::new();
+    let mut marker = false;
+    for (i, line) in text.lines().enumerate() {
+        let n = i + 1;
+        if marker && let Some(&index) = warnings.get(&n) {
+            let note = line.split_whitespace().collect::<Vec<_>>().join(" ");
+            pending.push((index, n, note));
+            trial.push(' ');
+        } else if i != 0 {
+            trial.push('\n');
+        }
+        trial.push_str(line);
+        marker = line.split_whitespace().next_back() == Some("G");
+    }
+    if pending.is_empty() {
+        return;
+    }
+    let Ok(candidate) = parse_asc(&trial) else {
+        return;
+    };
+    if candidate.tiers.len() != d.tiers.len() {
+        return;
+    }
+    let changes: Vec<_> = d
+        .tiers
+        .iter()
+        .zip(&candidate.tiers)
+        .enumerate()
+        .filter(|(_, (before, after))| before.notes.is_empty() && !after.notes.is_empty())
+        .map(|(tier, (_, after))| (tier, &after.notes))
+        .collect();
+    if changes.len() != pending.len()
+        || changes
+            .iter()
+            .zip(&pending)
+            .any(|((_, note), (_, _, expect))| *note != expect)
+    {
+        return;
+    }
+    for ((tier, _), (index, line, note)) in changes.into_iter().zip(pending) {
+        d.tiers[tier].notes = note;
+        d.warnings[index] = format!(
+            "Line {line}: recovered a wrapped tier note after an empty G marker. Check the instruction."
+        );
+    }
+}
+
 fn decode(kind: &str, bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > 8_000_000 {
         return Err("This design exceeds the 8 MB file limit.".into());
@@ -199,7 +267,9 @@ fn decode(kind: &str, bytes: &[u8]) -> Result<Value, String> {
     match kind {
         "asc" => {
             let raw = decode_asc_bytes(bytes);
-            let mut text = raw.replace('−', "-");
+            let unpadded = raw.trim_end_matches('\0');
+            let padding = raw.len() - unpadded.len();
+            let mut text = unpadded.replace('−', "-");
             // Files exported by a few older programs omit the literal g on the gear line.
             if let Some((title, rest)) = text.split_once('\n')
                 && title.trim().to_ascii_lowercase().starts_with("gemcad")
@@ -231,7 +301,13 @@ fn decode(kind: &str, bytes: &[u8]) -> Result<Value, String> {
                     .collect::<Vec<_>>()
                     .join("\n");
             }
-            let d = parse_asc(&text).map_err(|e| e.to_string())?;
+            let mut d = parse_asc(&text).map_err(|e| e.to_string())?;
+            wrapped_notes(&text, &mut d);
+            if padding > 0 {
+                d.warnings.push(format!(
+                    "Skipped {padding} bytes of trailing NUL padding in the ASC file."
+                ));
+            }
             let mut doc = schedule(d);
             if unspecified {
                 doc["ri"] = json!(1);

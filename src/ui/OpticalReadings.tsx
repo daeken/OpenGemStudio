@@ -11,8 +11,8 @@ export const measures = [
   ['scintillation', 'Scintillation', '%', 'Spatial and temporal contrast'],
   ['doubling', 'Doubling', '′', 'Average separation of returned ray pairs in arcminutes'],
 ] as const
-const zoneNames = ['High', 'Low', 'Overhead', 'Leak', 'Lost']
-const zoneColors = ['#ea7063', '#67c895', '#759fff', '#d1d8e5', '#677487']
+export const zoneNames = ['High', 'Low', 'Overhead', 'Leak', 'Lost']
+export const zoneColors = ['#ea7063', '#67c895', '#759fff', '#d1d8e5', '#677487']
 
 export function OpticalReadings({
   metrics,

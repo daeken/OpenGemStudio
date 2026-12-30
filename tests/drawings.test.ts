@@ -57,12 +57,20 @@ it.each([true, false])(
   async (placed) => {
     const data = lineArt(placed)
     const shape = readMetafile(data)
-    expect(shape.records).toBe(8)
+    expect(shape.records).toBe(10)
     expect(shape.placed).toBe(placed)
-    expect(shape.paths).toBe(
+    expect(shape.marks.map((m) => ('path' in m ? m.path : '')).join('')).toBe(
       'M50 3L94 62L6 62ZM6 62L50 104L94 62M10 60L50 8L40 60ZM90 60L50 8L60 60Z',
     )
-    expect(shape.labels).toEqual([{ x: 42, y: 117, size: 9, value: '<B>' }])
+    expect(shape.marks.at(-1)).toMatchObject({
+      x: 42,
+      y: 117,
+      size: 9,
+      value: '<B>',
+      weight: 400,
+      anchor: 'start',
+      baseline: 'alphabetic',
+    })
     expect(await readArtwork(new File([data], 'view.WMF'))).toEqual(shape)
   },
 )
@@ -86,4 +94,51 @@ it('rejects incorrect WMF checksums, lengths and incomplete records', async () =
   }
   for (let n = 0; n < bytes.length; n++) expect(() => readMetafile(bytes.slice(0, n))).toThrow()
   await expect(readArtwork(new File([bytes], 'view.txt'))).rejects.toThrow(/drawing/)
+})
+
+it('uses selected objects in paint order, reuses slots and keeps holes in one path', () => {
+  const drawing = readMetafile(lineArt(true, true))
+  expect(drawing.skipped).toBe(0)
+  expect(drawing.marks).toHaveLength(4)
+  expect(drawing.marks[0]).toMatchObject({ fill: '#4591cc', stroke: 'none', rule: 'evenodd' })
+  expect(drawing.marks[1]).toMatchObject({ fill: 'none', stroke: '#142135', width: 2 })
+  expect(drawing.marks[2]).toMatchObject({
+    fill: '#dc8328',
+    stroke: '#142135',
+    width: 2,
+    rule: 'nonzero',
+    path: 'M10 60L50 8L40 60ZM90 60L50 8L60 60Z',
+  })
+  expect(drawing.marks[3]).toMatchObject({
+    value: '<B>',
+    size: 9,
+    weight: 700,
+    color: '#000000',
+    anchor: 'middle',
+    baseline: 'alphabetic',
+  })
+})
+
+it('checks object table bounds, record sizes and selection of missing resources', () => {
+  const original = lineArt(false, true)
+  const view = new DataView(original.buffer)
+  const records: number[] = []
+  for (let start = 18; start < original.length; start += 2 * view.getUint32(start, true))
+    records.push(start)
+  for (const [pos, value] of [
+    [10, 1],
+    [10, 3000],
+    [records[2], 5],
+    [records[3] + 6, 4],
+    [records[5] + 6, 2],
+    [records[9] + 6, 99],
+    [records[13] + 6, 3],
+  ]) {
+    const data = original.slice()
+    new DataView(data.buffer).setUint16(pos, value, true)
+    expect(() => readMetafile(data)).toThrow(/WMF/)
+  }
+  const odd = original.slice()
+  new DataView(odd.buffer).setUint16(records[2] + 6, 2, true)
+  expect(readMetafile(odd).skipped).toBe(1)
 })

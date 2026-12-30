@@ -59,6 +59,13 @@ export function defaultSpectrum(d: Design, { materials }: Catalog) {
 // Rotate the basis, never mirror it. Studio +Z (table) -> +Y and -Y -> +Z.
 const yUp = ([x, y, z]: Vec): Vec => [x, z, -y]
 
+// Directly over the table, yaw and roll rotate around the same axis.
+// Combine them so both tilt series have exactly the same center sample.
+export const observer = (view: View) => ({
+  yaw: -(view.yaw + (view.tilt === 0 ? (view.roll ?? 0) : 0)),
+  pitch: 90 - view.tilt,
+})
+
 export function sceneFor(
   design: Design,
   mesh: Mesh,
@@ -103,8 +110,7 @@ export function sceneFor(
   return {
     geometry,
     settings,
-    yaw: -view.yaw,
-    pitch: 90 - view.tilt,
+    ...observer(view),
     camera: new Float32Array([
       ...yUp(lens),
       ...yUp(mul(f.right, span)),

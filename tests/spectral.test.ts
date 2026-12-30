@@ -1,9 +1,11 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import type { Thumb } from '../src/workers/optimize.worker'
 import './optics-module'
 import { catalog, SpectralStone } from '../src/optics/bindings/pleochroma.js'
 import {
   defaultSpectrum,
   initialSpectrum,
+  observer,
   sceneFor,
   stripes,
   type SpectralScene,
@@ -11,6 +13,7 @@ import {
   type Metrics,
 } from '../src/optics/scene'
 import { build } from '../src/core/mesh'
+import { tiltView } from '../src/core/performance'
 import { brilliant, examples } from '../src/core/designs'
 import { crownView, studioView, profileView, camera, project } from '../src/core/camera'
 import { deserialize, serialize } from '../src/core/project'
@@ -146,4 +149,81 @@ it('round trips the optical settings and validates unsafe inputs', () => {
   const s = scene('Diamond')
   s.camera[3] = NaN
   expect(() => stone(s)).toThrow()
+})
+
+it('uses the physical viewing direction and the same face-up sample on both tilt axes', () => {
+  const m = build(d)!
+  const s = scene('Tanzanite', [26, 70, 42])
+  const shared = stone(s, 1)
+  try {
+    const top = shared.measure(s.yaw, s.pitch)
+    for (const axis of ['X', 'Y'] as const)
+      for (const angle of [-75, -10, 0, 25, 75]) {
+        const view = tiltView(angle, axis)
+        const { yaw, pitch } = observer(view)
+        const y = (yaw * Math.PI) / 180,
+          p = (pitch * Math.PI) / 180
+        const [u, v, w] = camera(m, view).eye
+        const direction = [Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)]
+        ;[u, w, -v].forEach((component, i) => expect(direction[i]).toBeCloseTo(component, 10))
+        if (!angle) expect(shared.measure(yaw, pitch)).toBe(top)
+      }
+    const check = sceneFor(d, m, tiltView(-12, 'Y'), {
+      ...initialSpectrum(),
+      preset: 'Tanzanite',
+      orientation: [26, 70, 42],
+    })
+    expect(JSON.parse(shared.measure(check.yaw, check.pitch))).toEqual(inspect(check).metrics)
+  } finally {
+    shared.free()
+  }
+}, 30000)
+
+it('posts grid readings before previews and preserves every final sample', async () => {
+  const results: Thumb[] = []
+  const worker = {
+    onmessage: (_event: { data: unknown }) => {},
+    postMessage: (result: Thumb) => results.push(result),
+  }
+  vi.stubGlobal('self', worker)
+  vi.stubGlobal(
+    'ImageData',
+    class {
+      constructor(
+        public data: Uint8ClampedArray,
+        public width: number,
+        public height: number,
+      ) {}
+    },
+  )
+  try {
+    await import('../src/workers/optimize.worker')
+    const spectrum = { ...initialSpectrum(), preset: 'Tanzanite', orientation: [90, 90, 35] as Vec }
+    const trials = [100, 95, 105].map((px, id) => ({ px, id, cy: 100, x: id, y: 0 }))
+    const mesh = build(d)!
+    const width = 16
+    worker.onmessage({ data: { design: d, mesh, spectrum, trials, width, samples: 6 } })
+    expect(results.map((r) => r.error).filter(Boolean)).toEqual([])
+    expect(results.map((t) => t.id)).toEqual([0, 1, 2, 0, 1, 2, 0, 1, 2])
+    for (let i = 0; i < 3; i++) {
+      const reading = results[i],
+        draft = results[i + 3],
+        final = results[i + 6]
+      expect(reading.metrics).toBeDefined()
+      expect(reading.image).toBeUndefined()
+      expect(draft.image).toBeDefined()
+      expect(draft.draft).toBe(true)
+      expect(final.draft).toBe(false)
+      expect(final.image!.data).not.toEqual(draft.image!.data)
+      expect(final.metrics).toEqual(reading.metrics)
+    }
+    const direct = stone(sceneFor(d, mesh, crownView, spectrum), width)
+    try {
+      expect(Array.from(results[6].image!.data)).toEqual(Array.from(direct.render(0, width, 0, 6)))
+    } finally {
+      direct.free()
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

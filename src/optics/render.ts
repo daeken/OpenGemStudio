@@ -39,7 +39,7 @@ export async function spectralRender({
   if (!ctx) throw Error('This browser could not create a drawing surface.')
   const workers = Math.max(
     1,
-    Math.min(side > 768 ? 2 : 4, (navigator.hardwareConcurrency || 3) - 1),
+    Math.min(side > 768 || side <= 160 ? 2 : 4, (navigator.hardwareConcurrency || 3) - 1),
   )
   const pool: Worker[] = []
   let finished = 0,

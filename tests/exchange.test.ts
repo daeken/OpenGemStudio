@@ -343,3 +343,27 @@ it('validates new ranges without blocking unchanged legacy text', () => {
   expect(rangeIssue({ ri_min: 'Quartz' }, { ri_min: 'Quartz' })).toEqual('')
   expect(rangeIssue({ ri_max: '1.68' })).toEqual('')
 })
+
+it('recovers a wrapped ASC tier note and trailing padding without changing the schedule', () => {
+  const raw = 'GemCad 4.51\r\ng 96 0\r\ny 4 y\r\nI 1.54\r\na -45 0.4 96 24 48 72 G '
+  const end = '\r\na 0 0.3 0\r\n'
+  const full = decode('asc', bytes(raw + 'Align corner' + end))
+  const { design, warnings } = decode(
+    'asc',
+    bytes(raw + '\r\nAlign corner' + end + '\0'.repeat(35)),
+  )
+  expect(design.tiers[0].note).toBe('Align corner')
+  expect(design.tiers.map((t) => [t.angle, t.offset, t.indices, t.note])).toEqual(
+    full.design.tiers.map((t) => [t.angle, t.offset, t.indices, t.note]),
+  )
+  expect(warnings.join(' ')).toContain('wrapped tier note')
+  expect(warnings.join(' ')).toContain('35 bytes of trailing NUL padding')
+  expect(warnings.join(' ')).not.toContain('\0')
+  expect(roundtrip(design, 'asc').design.tiers[0].note).toEqual('Align corner')
+  const extra = decode('asc', bytes(raw + 'First instruction\r\nDesigner attribution' + end))
+  expect(extra.design.tiers[0].note).toEqual('First instruction')
+  expect(extra.warnings.join(' ')).toContain('ignored free text')
+  const following = decode('asc', bytes(raw + end))
+  expect(following.design.tiers).toHaveLength(2)
+  expect(following.design.tiers[0].note).toBe('')
+})

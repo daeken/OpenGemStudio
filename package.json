@@ -1,6 +1,6 @@
 {
   "name": "opengemstudio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A browser workbench for faceting, rendering and evaluating gemstones.",
   "private": true,
   "type": "module",
@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "format": "prettier --write src tests e2e *.ts *.md scripts/*.mjs",
     "notices": "sh scripts/notices.sh",
+    "icons": "node scripts/icons.mjs",
     "optics": "sh scripts/optics.sh",
     "deploy": "npm run build && sh scripts/publish-pages.sh"
   },

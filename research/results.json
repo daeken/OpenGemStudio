@@ -264,8 +264,11 @@
     },
     "figures": {
       "records": 186200,
+      "stroked": 20434,
+      "filled": 41086,
       "wmf": 192,
       "placed": 190,
+      "labels": 744,
       "names": 96,
       "contents": 96
     },
@@ -954,7 +957,17 @@
   ],
   "warnings": {
     "assumed_ri": 63,
-    "text": 2
+    "text": 0,
+    "wrapped": 1,
+    "padding": 1
+  },
+  "note_control": {
+    "baseline": "be7f8270c975ccc0178e7a4aa0b585327d18264c",
+    "before": "a2bd74140d2b1e3adbe5aae72c6a0f439b375440f99e86faaafe956609f40bab",
+    "after": "2374c119d4371455734f1ae666da452df72e5555215a8ea4ae1dd49ecd7f1ef2",
+    "schedules": 4090,
+    "diagnostics": 2,
+    "restored": 1
   },
   "surface_returns": {
     "obj": {
@@ -992,6 +1005,10 @@
     "empty": 5,
     "wide": 174371,
     "placed": 190,
+    "skippedRecords": 0,
+    "filled": 41086,
+    "stroked": 20434,
+    "labels": 744,
     "records": 186200,
     "previews": 4112,
     "byImage": 112,

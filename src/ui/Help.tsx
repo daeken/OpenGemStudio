@@ -200,10 +200,15 @@ const sections = [
         angles.
       </p>
       <p>
+        In <b>Tilt performance</b>, toggle <b>Pleochroma</b> to measure 41 views with the current
+        crystal settings. Compare <b>Optics</b>, <b>Angular zones</b>, <b>Fire</b> and
+        <b> Doubling</b>. Drag the graph to inspect an angle. The CSV includes every view.
+      </p>
+      <p>
         Turn on <b>Pleochroma</b> above the grid to compare cuts in the same crystal and light. Pick
-        a measurement under <b>Grid labels</b>. The chart button downloads all face-up readings once
-        the grid finishes. For a smaller change, use <b>Edit → Tangent ratio</b>, choose <b>Fine</b>{' '}
-        and toggle the rainbow button on the preview.
+        a measurement under <b>Grid labels</b>. The chart button can export the readings while the
+        images finish rendering. For a smaller change, use <b>Edit → Tangent ratio</b>, choose{' '}
+        <b>Fine</b> and toggle the rainbow button on the preview.
       </p>
       <p>
         <b>Size and yield</b> scales the whole design using any dimension or weight. Estimates
@@ -267,9 +272,10 @@ const sections = [
       </p>
       <p>
         Choose <b>Drawings</b> or the picture button for an archived THB or WMF illustration. Drag a
-        3D thumbnail to rotate it. Use <b>Open cut</b> for the associated instructions. Drawing-only
-        entries have no matching cuts. Check the designer and diagram number when a match was
-        inferred from a picture name.
+        3D thumbnail to rotate it. For a WMF, switch between <b>Stored colors</b> and{' '}
+        <b>Outlines</b>. Zoom and drag to inspect details. Use <b>Open cut</b> for the associated
+        instructions. Drawing-only entries have no matching cuts. Check the designer and diagram
+        number when a match was inferred from a picture name.
       </p>
       <p>
         In <b>Material and lighting</b>, use <b>Library</b> for a materials.xml file and
@@ -308,9 +314,13 @@ const sections = [
   [
     'Shortcuts',
     <>
+      <p>
+        Choose what Ctrl / ⌘ O opens in <b>Edit → Preferences → Open shortcut</b>. Where supported,
+        choose <b>View → Enter full screen</b> to use the whole display.
+      </p>
       <div className="key-table">
         {[
-          ['Open project', 'Ctrl / ⌘ O'],
+          ['Open project or browse folder', 'Ctrl / ⌘ O'],
           ['Save project', 'Ctrl / ⌘ S'],
           ['Undo', 'Ctrl / ⌘ Z'],
           ['Redo', 'Ctrl / ⌘ Shift Z'],
@@ -351,7 +361,7 @@ export function HelpDialog({ ws }: ToolProps) {
       >
         <div className="stack about">
           <img src="./gem.svg" alt="" width="58" height="58" />
-          <h2>OpenGemStudio 0.2</h2>
+          <h2>OpenGemStudio 0.2.1</h2>
           <p>
             An independent, open-source workbench for gem design. All cutting, ray tracing and
             export run in your browser.

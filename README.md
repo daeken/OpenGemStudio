@@ -1,6 +1,6 @@
 # OpenGemStudio
 
-[**Open the studio**](https://opengemstudio.com/) · [First cut](docs/guide.md) · [Supported files](docs/exchange.md) · [Optics and geometry](docs/model.md) · [Interoperability paper](https://opengemstudio.com/interoperability.pdf) · [MIT](LICENSE)
+[**Open the studio**](https://opengemstudio.com/) · [First cut](docs/guide.md) · [Supported files](docs/exchange.md) · [Gem Cut Studio comparison](docs/comparison.md) · [Optics and geometry](docs/model.md) · [Interoperability paper](https://opengemstudio.com/interoperability.pdf) · [MIT](LICENSE)
 
 Design faceted gemstones, compare their optical behavior and make cutting sheets in a browser. All geometry, rendering and file conversion run on your device. The app works without an account, server-side processing or a paid service.
 
@@ -21,6 +21,8 @@ Start a blank in **File → New design**. **File → Design library** includes [
 **Tools → Pleochroma optics** runs [Pleochroma](https://github.com/suitable-name/pleochroma) in WebAssembly. Choose from 40 materials and 13 lighting environments, vary absorption and orient the crystal axes. Pin a rendering, change one setting, then slide the divider across the stone. Save the comparison PNG or download both sets of optical estimates as CSV.
 
 [![A pinned aquamarine on the left and tanzanite on the right, rendered at 384 pixels and 96 samples per pixel](docs/pleochroma.png)](docs/guide.md#compare-crystal-orientations)
+
+Try **Tools → Tilt performance → Pleochroma** to see how the same stone performs at 41 angles. Drag across the [graph](docs/spectral-tilt.png) to inspect a view, compare angular zones, or download the readings as CSV.
 
 In **Tools → Manual optimizer**, switch on **Pleochroma** to compare up to 81 sets of angles under the same crystal orientation and lighting. Label the stones by brilliance, windowing, extinction, fire, scintillation or doubling. The chart button exports the full grid as CSV.
 
@@ -96,6 +98,10 @@ The module build also updates third-party notices. Rebuild and commit the genera
 ## Host it
 
 Serve `dist/` over HTTPS using any static host. Relative asset URLs work at a domain root or in a subdirectory. The build includes the standalone HTML and the [research paper](research/OpenGemStudio-interoperability.pdf).
+
+The hosted build includes a home-screen icon and a web app manifest. Look for **Add to Home Screen** or **Install** in supported browsers. Opening the installed site still needs a connection. For disconnected use, [save the offline app](#work-offline). To regenerate the icons after changing `public/gem.svg`, run `npm run icons` with Playwright Chromium installed.
+
+For a share preview and a canonical link, set `OGS_SITE_URL` to the full public HTTPS directory, including its trailing slash. The production site uses `OGS_SITE_URL=https://opengemstudio.com/ npm run deploy`. Leave it unset to build without a fixed public URL.
 
 For a GitHub fork, `npm run deploy` builds the app and pushes the generated tree to the `gh-pages` branch of **origin**. Select that branch and the root directory in [Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Future deployments use the same command. The publisher preserves the `CNAME` created by Pages settings on that branch. A fork can use its own domain without editing the app.
 

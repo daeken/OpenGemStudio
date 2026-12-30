@@ -1,6 +1,9 @@
 import { axes } from '../core/camera'
 import { add, cross, dot, mul, unit, type Vec } from '../core/math'
 import type { View } from '../core/types'
+import { readMetafile, type Metafile } from './metafile'
+
+export { readMetafile, type Metafile }
 
 // Read-only archived drawings. A thumbnail has quantized vertices and no
 // cutter settings. Never pass these coordinates to the faceting engine.
@@ -10,14 +13,6 @@ export type Thumb = {
   loops: { indices: number[]; octant: number; normal: Vec }[]
   empty: number
   wide: number
-}
-export type Metafile = {
-  kind: 'wmf'
-  paths: string
-  labels: { x: number; y: number; size: number; value: string }[]
-  bounds: string
-  records: number
-  placed: boolean
 }
 export type Artwork = Thumb | Metafile
 const broken = (reason: string): never => {
@@ -120,96 +115,6 @@ export function thumbFaces(thumb: Thumb, view: View) {
       }
     })
     .sort((a, b) => a.depth - b.depth)
-}
-
-// MS-WMF 2.3.2 and 2.3.3. Extract figure outlines and simple labels without
-// running a platform metafile interpreter. Ignore pens, fills and other effects.
-export function readMetafile(data: Uint8Array): Metafile {
-  const unsupported = (): never => {
-    throw Error('This is not a supported DataVue WMF line drawing.')
-  }
-  const v = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const short = (offset: number) => v.getInt16(offset, true),
-    word = (offset: number) => v.getUint16(offset, true)
-  const dword = (offset: number) => v.getUint32(offset, true)
-  if (data.length < 24 || data.length > 4_000_000) unsupported()
-  const placed = dword(0) === 0x9ac6cdd7,
-    h = placed ? 22 : 0
-  if (placed) {
-    let checksum = 0
-    for (let i = 0; i < 22; i += 2) checksum ^= word(i)
-    if (checksum) unsupported()
-  }
-  if (
-    h + 24 > data.length ||
-    ![1, 2].includes(word(h)) ||
-    word(h + 2) !== 9 ||
-    ![0x100, 0x300].includes(word(h + 4)) ||
-    h + 2 * dword(h + 6) !== data.length
-  )
-    unsupported()
-  let cursor = h + 18,
-    records = 0,
-    done = false,
-    total = 0
-  let x0 = placed ? short(6) : 0,
-    y0 = placed ? short(8) : 0
-  let w = placed ? short(10) - x0 : 0,
-    hgt = placed ? short(12) - y0 : 0
-  let font = 0
-  const x = (offset: number) => (short(offset) - x0) * Math.sign(w)
-  const y = (offset: number) => (short(offset) - y0) * Math.sign(hgt)
-  const decoder = new TextDecoder('windows-1252')
-  const lines: string[] = [],
-    labels: Metafile['labels'] = []
-  while (cursor + 6 <= data.length) {
-    const end = cursor + 2 * dword(cursor),
-      op = word(cursor + 4),
-      p = cursor + 6
-    if (++records > 100000 || end < p || end > data.length) unsupported()
-    cursor = end
-    if (op === 0) {
-      done = end === p
-      break
-    }
-    if (op === 0x020b || op === 0x020c) {
-      if (p + 4 !== end || lines.length || labels.length) unsupported()
-      if (op === 0x020b) {
-        x0 = short(p + 2)
-        y0 = short(p)
-      } else {
-        w = short(p + 2)
-        hgt = short(p)
-      }
-    } else if (op === 0x02fb && p + 2 <= end) {
-      font = Math.abs(short(p))
-    } else if (op === 0x0521) {
-      if (p + 6 > end || !w || !hgt || labels.length > 4096) unsupported()
-      const n = word(p)
-      if (n > 2048 || p + 6 + n + (n % 2) !== end) unsupported()
-      const value = decoder.decode(data.subarray(p + 2, p + 2 + n)).replace(/[\u0000-\u001f]/g, '')
-      if (value)
-        labels.push({ x: x(end - 2), y: y(end - 4), size: font || Math.abs(hgt) / 26, value })
-    } else if (op === 0x0324 || op === 0x0325 || op === 0x0538) {
-      if (p + 2 > end || !w || !hgt) unsupported()
-      const many = op === 0x0538,
-        groups = many ? word(p) : 1
-      let pos = p + 2 + (many ? 2 * groups : 0)
-      if (!groups || pos > end) unsupported()
-      for (let loop = 0; loop < groups; loop++) {
-        const n = word(many ? p + 2 + 2 * loop : p)
-        if (n < 2 || pos + 4 * n > end || (total += n) > 160000) unsupported()
-        const values: string[] = []
-        for (let j = 0; j < n; j++, pos += 4) values.push(x(pos) + ' ' + y(pos + 2))
-        lines.push('M' + values.join('L') + (op === 0x0325 ? '' : 'Z'))
-      }
-      if (pos !== end) unsupported()
-    }
-  }
-  if (!done || cursor !== data.length || (!lines.length && !labels.length)) unsupported()
-  const pad = Math.max(Math.abs(w), Math.abs(hgt)) * 0.035
-  const bounds = [-pad, -pad, Math.abs(w) + 2 * pad, Math.abs(hgt) + 2 * pad].join(' ')
-  return { kind: 'wmf', paths: lines.join(''), labels, bounds, records, placed }
 }
 
 export const isArtwork = (name: string) => /\.(?:thb|wmf)$/i.test(name)

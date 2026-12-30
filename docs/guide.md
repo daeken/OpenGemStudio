@@ -36,6 +36,7 @@ Select P2 in the sequence, then choose the **Pavilion** diagram. The highlighted
 - **Try a small change.** Choose **Fine** next to the angle. The slider recenters after each drag. Use the arrow keys for individual steps. **Cancel changes** restores the original tier.
 - **Join matching cuts.** A new cut with matching side, angle and offset can join an existing tier. Conflicting notes and finishes stay separate. Turn off **Edit → Preferences → Combine matching cuts** to keep repeated settings on separate rows.
 - **Fine-tune the slopes.** Choose **Edit → Tangent ratio**. A reference tier lets you enter a target angle. Each **Fine** button narrows a slider to half a percentage point on either side of the current value with 0.001-point steps. Toggle the rainbow button in the render preview to see the change with Pleochroma.
+- **Use the whole display.** Choose **View → Enter full screen** in a supported browser. Use **View → Exit full screen** or your browser’s exit command to return to the window. The **F** shortcut expands just the viewport, keeping the studio toolbar.
 - **See the cut and render together.** Turn on **View → Split design and render**. Drag the divider, use arrow keys while it is focused, or double-click it to center the panels. Use the chain icon to move both cameras together. Unlink the views to keep the crown image steady while working on the pavilion.
 - **Check the cutting order.** Open **Tools → Cutting assistant** and use **Next facet** or **Next tier**. Reordering changes which vertices are present at each step. Watch for an earlier cut that removes a meet you need later.
 
@@ -45,11 +46,15 @@ Choose **File → Make a copy** to try variations without changing your original
 
 Open **Tools → Tilt performance**. Drag across the plot or use the arrow keys to compare light return and windowing at nearby angles. Repeat along the other axis, especially for elongated cuts. Use the individual table curve switches to look for changes in the table alone. **Tilt GIF** can render one frame for each degree and play the finished images forward and back. Scrub the finished strip and use **Save frame PNG** at an interesting angle. The graph settings carry over to **Tools → Manual optimizer** for the current session.
 
+Use the **Pleochroma** toggle below the tilt controls to measure the whole stone at 41 angles with your saved crystal settings. **Optics** shows brilliance, window, extinction and scintillation. **Angular zones** shows where light returns from. **Fire** and **Doubling** have independent scales. Toggle curves by selecting a value below the plot. Drag to scrub, then pause to see the spectral rendering. The chart and CSV are available when every angle has finished. **Tilt GIF** carries over the renderer, range and axis.
+
+![Pleochroma tilt analysis of a brilliant in aquamarine](spectral-tilt.png)
+
+Open **Tools → Manual optimizer**. The center of the default grid uses the current design. Columns change the tangent of the pavilion angles and rows change the tangent of the crown angles. A value of 110% multiplies the corresponding slope by 1.1. Pick a cell to inspect it, drag a rectangle to narrow the search and select **Apply ratios** to keep a variation. **Undo** restores the earlier design. The lighting and RI controls only affect previews unless you check **Also apply RI and lighting**.
+
 ![Manual optimizer showing a grid of crown and pavilion slopes and the selected stone’s tilt performance](optimizer.png)
 
-The center of the default grid uses the current design. Columns change the tangent of the pavilion angles and rows change the tangent of the crown angles. A value of 110% multiplies the corresponding slope by 1.1. Pick a cell to inspect it, drag a rectangle to narrow the search and select **Apply ratios** to keep a variation. **Undo** restores the earlier design. The lighting and RI controls only affect previews unless you check **Also apply RI and lighting**.
-
-Turn on the **Pleochroma** button above the grid to use the material and light saved in **Tools → Pleochroma optics**. Start with a 3 × 3 grid. Choose **Grid labels → Window** to find candidates with less light leakage, then compare brilliance and fire. Orbit the large preview to check for darkening at a tilt. The grid readings stay face-up. Once all cells finish, use the chart button beside **Face-up estimates** to download a CSV. Each row includes the slope factors, crystal setup, six optical readings, angular zones when available and measurement status. Applying ratios leaves the optical setup alone.
+Turn on the **Pleochroma** button above the grid to use the material and light saved in **Tools → Pleochroma optics**. Start with a 3 × 3 grid. Choose **Grid labels → Window** to find candidates with less light leakage, then compare brilliance and fire. Orbit the large preview to check for darkening at a tilt. The grid readings stay face-up. As soon as the measurements finish, use the chart button beside **Face-up estimates** to download a CSV. The thumbnails can continue rendering in the background. Each row includes the slope factors, crystal setup, six optical readings, angular zones when available and measurement status. Applying ratios leaves the optical setup alone.
 
 Optical results are sampled estimates. Check the model at more than one tilt and inspect the new cutting sequence after changing ratios.
 
@@ -69,11 +74,13 @@ Low sample counts can look grainy. Higher counts take longer. Start small, then 
 
 ## Inspect an existing design
 
-Drop a cut, folder or ZIP on the studio. **File → Browse folder** also lets you choose several files. Search by author, outline, index or diagram number. Choose a card to open an editable copy. **File → Design details** shows import notices and any additional preform. Verify the physical size, material and gear direction before using the measurements.
+Drop a cut, folder or ZIP on the studio. A triangle beside a design title means that the import left notes. Choose the title to read them. The notes record the original conversion and stay with the project after edits. **File → Browse folder** also lets you choose several files. Search by author, outline, index or diagram number. Choose a card to open an editable copy. **File → Design details** shows import notices and any additional preform. Verify the physical size, material and gear direction before using the measurements.
 
 For a DataVue collection include the index, design stores and any drawing stores. A picture button opens the archived illustration beside its catalog information. Rotate a 3D thumbnail and choose **Open cut** for the actual instructions when available. **Drawings** lists archived pictures, including those without an associated cut.
 
 ## Keep and share the result
+
+If you work from a collection, set **Edit → Preferences → Open shortcut** to **Browse folder**. Press **Ctrl+O** or **⌘O** to return to the collection. Where supported, **Remember a folder** stores a read-only shortcut. Select **Reopen** to load it on your next visit.
 
 Choose **File → Save project** or **Export → Project · OGS** to keep an editable copy. Set credits and recommended ranges in **File → Design details**. In **File → Cutting instructions**, edit the notes on a tier and check **Starting block cuts** for a preparation list. Choose Illustrated, Classic or Compact and **Download PDF** for a vector sheet in A4 or Letter. You can also print directly or save the CSV. The sheet reports each plane’s signed offset from the block center in millimeters. Confirm the gear direction, angle precision and meets before using a design at a machine.
 

@@ -73,6 +73,10 @@ if (filename)
       empty: 0,
       wide: 0,
       placed: 0,
+      skippedRecords: 0,
+      filled: 0,
+      stroked: 0,
+      labels: 0,
       records: 0,
       previews: 0,
       byImage: 0,
@@ -172,6 +176,13 @@ if (filename)
           if (e.artworkInferred) report.inferredWmf++
           report.placed += Number(a.placed)
           report.records += a.records
+          report.skippedRecords += a.skipped
+          for (const mark of a.marks) {
+            if ('path' in mark) {
+              report.filled += Number(mark.fill !== 'none')
+              report.stroked += Number(mark.stroke !== 'none')
+            } else report.labels++
+          }
         }
       } catch (error) {
         failures.push('Picture ' + (i + 1) + ' ' + String(error))

@@ -75,3 +75,51 @@ if (html.includes('src="./assets/') || html.includes('href="./assets/') || css.i
   throw new Error('Unresolved dependency in the portable app')
 await writeFile(new URL('OpenGemStudio.html', dist), html)
 console.log('Built dist/OpenGemStudio.html for offline use.')
+
+// Keep install links and absolute sharing metadata out of the file:// copy.
+// A fork or a subdirectory build can set its own URL, or simply omit it.
+const head = [
+  '<link rel="manifest" href="./site.webmanifest" />',
+  '<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />',
+  '<meta name="apple-mobile-web-app-title" content="OpenGemStudio" />',
+]
+if (process.env.OGS_SITE_URL) {
+  const site = new URL(process.env.OGS_SITE_URL)
+  if (
+    site.protocol !== 'https:' ||
+    site.username ||
+    site.password ||
+    site.search ||
+    site.hash ||
+    !site.pathname.endsWith('/')
+  )
+    throw new Error('Set OGS_SITE_URL to an HTTPS directory URL ending with a slash.')
+  const attr = (value) =>
+    value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+  const preview = await readFile(new URL('../docs/studio.png', import.meta.url))
+  await writeFile(new URL('preview.png', dist), preview)
+  head.push(
+    '<link rel="canonical" href="' + attr(site.href) + '" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+  )
+  const graph = {
+    type: 'website',
+    url: site.href,
+    title: 'OpenGemStudio',
+    description:
+      'Design faceted gems, compare crystal optics with Pleochroma and print cutting sheets. Free and open source, right in your browser.',
+    image: new URL('preview.png', site).href,
+    'image:type': 'image/png',
+    'image:width': String(preview.readUInt32BE(16)),
+    'image:height': String(preview.readUInt32BE(20)),
+    'image:alt': 'OpenGemStudio showing a faceted stone, its cutting sequence and mast controls.',
+  }
+  for (const [key, value] of Object.entries(graph)) {
+    head.push('<meta property="og:' + key + '" content="' + attr(value) + '" />')
+  }
+}
+const hosted = String(await read('index.html'))
+await writeFile(
+  new URL('index.html', dist),
+  hosted.replace('</head>', () => head.join('\n    ') + '\n  </head>'),
+)

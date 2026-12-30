@@ -532,6 +532,15 @@ export function Preferences({ ws }: ToolProps) {
             onChange={(merge) => set({ ...prefs, merge })}
           />
         </div>
+        <div className="row">
+          <span>Open shortcut</span>
+          <Select
+            label="Open shortcut"
+            value={prefs.openCollection ? 'Browse folder' : 'System picker'}
+            options={['System picker', 'Browse folder']}
+            onChange={(v) => set({ ...prefs, openCollection: v === 'Browse folder' })}
+          />
+        </div>
         <Field label="Gear for new designs">
           <GearSelector value={prefs.gear} onChange={(gear) => set({ ...prefs, gear })} />
         </Field>

@@ -173,7 +173,7 @@ export function ExportDialog({ ws }: ToolProps) {
   const fromTilt = ws.exportMode.startsWith('Tilt')
   const [type, setType] = useState(fromTilt ? 'Animation' : ws.exportMode)
   const [format, setFormat] = useState('OBJ')
-  const [spectral, setSpectral] = useState(ws.liveOptics && !fromTilt)
+  const [spectral, setSpectral] = useState(ws.exportOptics)
   const [preview, report] = useState<SpectralState>({ stage: 'Rendering' })
   const [studioSize, setStudioSize] = useState(d.render.resolution)
   const [opticalSize, setOpticalSize] = useState(384)

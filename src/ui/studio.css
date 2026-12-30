@@ -632,6 +632,12 @@ button[aria-pressed='true'].btn {
   width: 13px;
   height: 13px;
 }
+.project-title svg.import-mark {
+  color: var(--warn);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
 .header-right {
   gap: 7px;
 }

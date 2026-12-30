@@ -51,6 +51,7 @@ U = dict(gcs=MANUAL+"59", geometry=MANUAL+"60", light=MANUAL+"58",
          db="https://www.promotic.eu/en/pmdoc/Subsystems/Db/dBase/DbfFormat.htm",
          dv=FILES["collection"]["source"], png="https://www.w3.org/TR/2025/REC-png-3-20250624/",
          wmf="https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/ba5458c6-e885-41e6-b5d7-d54ef9e1065f",
+         objects="https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/ea7c8077-111a-451e-8b99-181705f97cf4",
          drawing="https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wmf/cb1d4bfe-bfeb-4348-9e51-ba7f06096808",
          obj="https://www.loc.gov/preservation/digital/formats/fdd/fdd000507.shtml",
          stl="https://www.loc.gov/preservation/digital/formats/fdd/fdd000506.shtml",
@@ -453,7 +454,9 @@ def outcomes():
         rows.append((k.upper(),len(measures),exp(max(v["error"] for v in measures)),exp(max(v["volume"] for v in measures))))
     y=table(y,["Output","Passes","Max Evertex","Max Evol"],rows,[120,103,145],"lrrr",row=21.3,number=True)
     y=para(y+9,"This set includes paired versions of four cuts and two revisions of one GCS design. It measures format coverage. The rows are correlated. Zero means identical measured values at the precision of this calculation.",size=9.4,leading=13.9,color=DIM)
-    y=note(y+15,"67 archive inputs need review","The reader assigned a provisional refractive index to 63 schedules. In two other files it reported unparsed text. PC08045C.ASC and PC13026.ASC needed an enclosing block to close open sides. Their reported volume depends on that choice. Check the stock and source instructions before cutting.",True)
+    w=R["warnings"]
+    assert w["text"] == 0 and w["padding"] == w["wrapped"] == 1 and STUDY["open"] == 2
+    y=note(y+15,f'{STUDY["warnings"]} archive inputs need review',f'We used a provisional refractive index for {w["assumed_ri"]} schedules. One file ended in 35 NUL bytes. In another, we treated text after an empty G field as a wrapped note. Check this reading against the source. PC08045C.ASC and PC13026.ASC need stock to close open sides. Their volumes depend on that choice.',True)
     end(y)
 
 def other_files():
@@ -519,7 +522,7 @@ def figures():
     y=para(y+10,f"Face counts agreed for {p['faceCount']:,} pairs. Among pairs with matching counts and positions, {p['faceEdges']:,} shared every face’s undirected edges including multiplicities. Dropping edges whose endpoints coincided after quantization raised this to {p['nonzeroEdges']:,}. A drawing can conceal small geometric differences and cannot establish the accuracy of a meet.")
     y=head(y+15,"The other pictures are Windows Metafiles")
     y=para(y,f"The {m['wmf']} WMF records held {m['contents']} distinct payloads. We checked {m['placed']} optional 22-byte placeable headers by XOR of their eleven words, then read the 18-byte {ref('WMF header','wmf')}. The file size in words excluded the prefix. Every record began with a u32 word count and u16 function. All {m['records']:,} spans ended within bounds.")
-    y=para(y+9,f"Our {ref('line viewer','code')} handles the observed {ref('polygon, polyline and text records','drawing')}. It omits pen styles, fills and font selection. All eight catalog entries without a schedule had a picture, including placeholder or introductory artwork. We leave these entries read-only.")
+    y=para(y+9,f"We followed the {ref('object table','objects')} to count {ref('drawing operations','drawing')}. Two readers agreed on {p['filled']:,} fills, {p['stroked']:,} strokes and {p['labels']} labels. The viewer substitutes fonts. The eight headings without a schedule all have pictures, including introductory art.")
     y=para(y+8,f"Of {m['wmf']} WMFs, {p['linkedWmf']} link to cuts, including {p['inferredWmf']} by unique stem alone. The other {m['wmf']-p['linkedWmf']} are drawing-only. A shared name does not establish authorship or identical geometry.",size=9.35,leading=13.4,color=DIM)
     end(y)
 

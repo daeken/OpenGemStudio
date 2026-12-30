@@ -229,7 +229,7 @@ def audit_thumb(data, stats):
 
 
 def audit_wmf(data, stats, opcodes):
-    """Count records under the MS-WMF framing rules. Do not render or execute records."""
+    """Count selected styles directly from MS-WMF records without rendering the pictures."""
     placed = data.startswith(bytes.fromhex("d7cdc69a"))
     if placed:
         checksum = 0
@@ -240,13 +240,41 @@ def audit_wmf(data, stats, opcodes):
     kind, header, version, words = struct.unpack_from("<HHHI", data, pos)
     check((kind, header, version) == (1, 9, 0x300), "Unexpected WMF header")
     check(pos+words*2 == len(data), "Incorrect WMF length")
+    capacity, = struct.unpack_from("<H", data, pos+10)
+    check(0 < capacity <= 1024, "Unexpected WMF object count")
+    objects, selected = {}, {}
     pos += 2*header
     while True:
         n, op = struct.unpack_from("<IH", data, pos)
+        arg = data[pos+6:pos+n*2]
         pos += n*2
         check(n >= 3 and pos <= len(data), "Bad WMF span")
         opcodes[f"{op:04X}"] += 1
         stats["records"] += 1
+        pen, brush, font = 0x02FA, 0x02FC, 0x02FB
+        if op in (pen, brush, font):
+            slots = set(range(capacity)) - objects.keys()
+            check(slots, "Object table is full")
+            objects[min(slots)] = (op, arg)
+        elif op in (0x012D, 0x01F0):
+            index, = struct.unpack("<H", arg)
+            kind, value = objects[index]
+            if op == 0x012D:
+                selected[kind] = index
+            else:
+                check(selected.get(kind) != index, "Deletion of active resource")
+                del objects[index]
+        elif op in (0x0324, 0x0325, 0x0538):
+            style, = struct.unpack_from("<H", objects[selected[pen]][1])
+            check(style in (0, 5), "Unexpected pen style")
+            stats["stroked"] += style == 0
+            if op != 0x0325:
+                style, = struct.unpack_from("<H", objects[selected[brush]][1])
+                check(style in (0, 1), "Unexpected brush style")
+                stats["filled"] += style == 0
+        elif op == 0x0521:
+            check(selected.get(font) in objects, "Missing font selection")
+            stats["labels"] += 1
         if op == 0:
             check(n == 3 and pos == len(data), "Unexpected end of WMF")
             break
@@ -433,6 +461,7 @@ def main():
     ap.add_argument("--illustration", type=Path, help="save drawing coordinates for the original test pear")
     ap.add_argument("--desktop", type=Path, help="optional folder with the StudioRef exports")
     ap.add_argument("--sample-results", type=Path, help="optional OGS_SAMPLE_REPORT JSON")
+    ap.add_argument("--note-control", type=Path, help="ASC adapter comparison from compare-notes.mjs")
     ap.add_argument("--collection-results", type=Path, help="optional OGS_DV_REPORT JSON")
     ap.add_argument("--surface-results", type=Path, help="optional OGS_SURFACE_REPORT JSON")
     ap.add_argument("--drawing-results", type=Path, help="optional OGS_DRAWINGS_REPORT JSON")
@@ -469,8 +498,27 @@ def main():
         result["reconstructed"] = tested["report"]
         if "outline43" in tested:
             result["comparison43"] = check_outline(tested["outline43"])
-        result["warnings"] = dict(assumed_ri=sum(len(v) for k, v in tested["review"].items() if "Preview RI" in k),
-                                  text=sum(len(v) for k, v in tested["review"].items() if "free text" in k))
+        messages = tested["review"]
+        def count_warning(part):
+            return sum(len(v) for k, v in messages.items() if part in k)
+
+        result["warnings"] = dict(assumed_ri=count_warning("Preview RI"),
+                                  text=count_warning("free text"),
+                                  wrapped=count_warning("wrapped tier note"),
+                                  padding=count_warning("NUL padding"))
+        check(len({name for group in messages.values() for name in group}) == tested["report"]["warnings"],
+              "Check the number of distinct inputs with diagnostics")
+    if args.note_control:
+        control = json.loads(args.note_control.read_text(encoding="utf-8"))
+        if args.datavue:
+            check(control["schedules"] == result["datavue"]["schedules"], "Incomplete note comparison")
+        if args.collection_results:
+            w = result["warnings"]
+            check(control["restored"] == w["wrapped"], "Unexpected number of restored notes")
+            check(control["diagnostics"] == w["wrapped"] + w["padding"], "Check changed warnings")
+        check(control["after"] == digest((ROOT.parent/"src/optics/bindings/pleochroma_bg.wasm").read_bytes()),
+              "Note control uses a different adapter")
+        result["note_control"] = control
     if args.surface_results:
         tested = json.loads(args.surface_results.read_text(encoding="utf-8"))
         check(set(tested["summary"]) == {"obj", "stl", "dxf"}, "Missing surface format")
@@ -486,6 +534,9 @@ def main():
         check(not tested["failures"], "Review drawing failures before reporting results")
         report = tested["report"]
         if args.datavue:
+            for field in ("stroked", "filled", "labels"):
+                check(field in report, f"Missing drawing count for {field}")
+            check(report["skippedRecords"] == 0, "Review unhandled drawing records")
             for group in ("thumbnails", "figures"):
                 for key, n in result["datavue"][group].items():
                     if key in report:

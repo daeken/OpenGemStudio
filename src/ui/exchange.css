@@ -403,3 +403,32 @@
   padding-top: 0;
   border: 0;
 }
+
+.archive-canvas.line-art {
+  display: block;
+  position: relative;
+  place-items: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  contain: size;
+}
+.archive-canvas.line-art[tabindex] {
+  cursor: grab;
+}
+.archive-canvas.line-art[tabindex]:active {
+  cursor: grabbing;
+}
+.archive-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #fff;
+  color: #000;
+}
+.archive-sheet.outline {
+  background: var(--sunken);
+  color: var(--bright);
+}
+.archive-sheet .archive-drawing {
+  display: block;
+}

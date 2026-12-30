@@ -58,6 +58,7 @@ interface Settings {
   merge: boolean
   gcs: boolean
   print: SheetStyle
+  openCollection: boolean
 }
 export const defaults: Settings = {
   theme: 'Dark',
@@ -67,6 +68,7 @@ export const defaults: Settings = {
   merge: true,
   gcs: false,
   print: 'Illustrated',
+  openCollection: false,
 }
 
 function settings(): Settings {
@@ -82,7 +84,12 @@ function settings(): Settings {
       [0, 1, 2, 3, 4].includes(data.precision) &&
       ['Illustrated', 'Compact', 'Classic'].includes(data.print)
     )
-      return { ...data, merge: data.merge !== false, gcs: data.gcs === true }
+      return {
+        ...data,
+        merge: data.merge !== false,
+        gcs: data.gcs === true,
+        openCollection: data.openCollection === true,
+      }
   } catch {
     /* Ephemeral storage is supported. */
   }
@@ -224,6 +231,7 @@ export function useWorkspace() {
   const [spin, setSpin] = useState(false)
   const [transformMode, setTransformMode] = useState('Tangent ratio')
   const [exportMode, setExportMode] = useState('Image')
+  const [exportOptics, setExportOptics] = useState(false)
   const [exchange, setExchange] = useState<ExchangeFormat>('gcs')
   const [files, setFiles] = useState<File[]>([])
   const [report, setReport] = useState<{
@@ -639,7 +647,8 @@ export function useWorkspace() {
     setExchange(kind)
     open('exchange')
   }
-  function exportAs(mode: string) {
+  function exportAs(mode: string, spectral = liveOptics) {
+    setExportOptics(spectral)
     setExportMode(mode)
     open('export')
   }
@@ -739,6 +748,7 @@ export function useWorkspace() {
     exportDesign,
     save,
     exportMode,
+    exportOptics,
     exportAs,
     transformMode,
     transform,

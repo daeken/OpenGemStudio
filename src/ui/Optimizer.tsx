@@ -8,10 +8,8 @@ import { tangentVariant } from '../core/transform'
 import OptimizeWorker from '../workers/optimize.worker?worker&inline'
 import type { GridJob, Thumb, Trial } from '../workers/optimize.worker'
 import type { Lighting, Spectrum } from '../core/types'
-import { download, filename } from '../core/export'
-import { opticalCatalog } from '../optics/render'
-import { opticsModule } from '../optics/module'
-import { defaultSpectrum } from '../optics/scene'
+import { filename } from '../core/export'
+import { prepareStudy, downloadStudy } from '../optics/study'
 import { measures, OpticalReadings } from './OpticalReadings'
 import { Actions, Dialog, Field, Numeric, Select } from './controls'
 import type { ToolProps } from './Projects'
@@ -58,7 +56,7 @@ function Bounds({
   )
 }
 
-function Thumbnail({ image }: { image?: ImageData | null }) {
+function Thumbnail({ image, draft }: { image?: ImageData | null; draft?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     if (image) ref.current?.getContext('2d')?.putImageData(image, 0, 0)
@@ -69,7 +67,7 @@ function Thumbnail({ image }: { image?: ImageData | null }) {
       ref={ref}
       width={image.width}
       height={image.height}
-      className="ready"
+      className={draft ? 'draft' : 'ready'}
       aria-hidden="true"
     />
   )
@@ -105,22 +103,10 @@ function useThumbnails(job: GridJob) {
       const distance = (t: Trial) => Math.hypot(t.x - half, t.y - half)
       const cells = [...job.trials].sort((a, b) => distance(a) - distance(b))
       const n = Math.min(job.samples ? 3 : 2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
-      let module: WebAssembly.Module | undefined, spectrum: Spectrum | undefined
-      if (job.samples) {
-        const catalog = await opticalCatalog()
-        module = await opticsModule()
-        if (!active) return
-        const saved = job.design.spectrum ?? defaultSpectrum(job.design, catalog)
-        const preset = catalog.materials.find((m) => m.name === saved.preset)
-        spectrum = {
-          ...saved,
-          orientation:
-            preset && preset.kind !== 'Isotropic'
-              ? (saved.orientation ?? preset.orientation)
-              : null,
-        }
-        setState({ job, frames: {}, spectrum, error: '' })
-      }
+      const setup = job.samples ? await prepareStudy(job.design) : undefined
+      if (!active) return
+      const spectrum = setup?.description
+      if (setup) setState({ job, frames: {}, spectrum, error: '' })
       for (let i = 0; i < n; i++) {
         const worker = new OptimizeWorker()
         workers.push(worker)
@@ -138,17 +124,15 @@ function useThumbnails(job: GridJob) {
             frames: { ...(old?.job === job ? old.frames : {}), [data.id]: data },
             error: '',
           }))
-          if (!--left) worker.terminate()
+          if (data.image !== undefined && !data.draft && !--left) worker.terminate()
         }
         worker.onerror = () => fail()
         worker.onmessageerror = () => fail()
         worker.postMessage({
           ...job,
           trials,
-          module,
-          spectrum: spectrum
-            ? { ...spectrum, orientation: job.design.spectrum?.orientation ?? null }
-            : undefined,
+          module: setup?.module,
+          spectrum: setup?.settings,
         })
       }
     }
@@ -166,61 +150,19 @@ function useThumbnails(job: GridJob) {
 
 function gridReport({ job, frames, spectrum }: GridResult) {
   if (!spectrum) return
-  const rows: (string | number)[][] = [
-    [
-      'pavilion_pct',
-      'crown_pct',
-      'material',
-      'light',
-      'width_mm',
-      'axis_tilt_deg',
-      'axis_azimuth_deg',
-      'axis_roll_deg',
-      'strength',
-      'exposure_ev',
-      'light_yaw_deg',
-      'light_pitch_deg',
-      'brilliance_pct',
-      'window_pct',
-      'extinction_pct',
-      'fire_index',
-      'scintillation_pct',
-      'doubling_arcmin',
-      'red_pct',
-      'green_pct',
-      'blue_pct',
-      'leak_pct',
-      'lost_pct',
-      'contrast',
-      'status',
-    ],
-  ]
-  for (const { id, px, cy } of job.trials) {
-    const { metrics: m, widthMm, image } = frames[id]
-    rows.push([
-      px,
-      cy,
-      spectrum.preset || 'Project',
-      spectrum.lighting,
-      widthMm ?? '',
-      ...(spectrum.orientation ?? ['', '', '']),
-      spectrum.strength,
-      spectrum.exposure,
-      spectrum.lightYaw,
-      spectrum.lightPitch,
-      ...measures.map(([k]) => m?.[k] ?? ''),
-      ...(m?.aset ?? Array(6).fill('')),
-      m ? 'Measured' : image ? 'No reading' : 'No solid',
-    ])
-  }
-  download(
-    filename(job.design.title) + '-optimizer.csv',
-    rows
-      .map((r) =>
-        r.map((v) => (typeof v === 'string' ? '"' + v.replaceAll('"', '""') + '"' : v)).join(','),
-      )
-      .join('\r\n') + '\r\n',
-    'text/csv;charset=utf-8',
+  downloadStudy(
+    filename(job.design.title) + '-optimizer',
+    ['pavilion_pct', 'crown_pct'],
+    spectrum,
+    job.trials.map(({ id, px, cy }) => {
+      const { image, widthMm, metrics } = frames[id]
+      return {
+        coordinates: [px, cy],
+        widthMm,
+        metrics,
+        missing: image === null ? 'No solid' : 'No reading',
+      }
+    }),
   )
 }
 
@@ -258,7 +200,8 @@ export function OptimizerDialog({ ws }: ToolProps) {
   )
   const result = useThumbnails(job)
   const { frames, error: gridError, spectrum } = result
-  const finished = Object.keys(frames).length
+  const measured = Object.keys(frames).length
+  const finished = Object.values(frames).filter((f) => f.image !== undefined && !f.draft).length
   const [x, y] = position
   const current = cells[y * n + x]
   const variant = useMemo(
@@ -268,7 +211,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
   const selected = useMemo(
     () => ({
       mesh: variant.mesh ?? mesh,
-      render: spectral ? d.render : render,
+      render: spectral ? { ...d.render, resolution: Math.min(160, d.render.resolution) } : render,
       material: spectral ? d.material : material,
       view: crownView,
     }),
@@ -425,7 +368,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
                       if (e.detail === 0) setPos([cell.x, cell.y])
                     }}
                   >
-                    <Thumbnail image={frame?.image} />
+                    <Thumbnail image={frame?.image} draft={frame?.draft} />
                     {reading && (
                       <span className="opt-number" aria-hidden="true">
                         {reading}
@@ -485,7 +428,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
                 metrics={frames[current.id]?.metrics}
                 caption="Face-up estimates"
                 title="Download grid CSV"
-                save={spectrum && finished === cells.length ? () => gridReport(result) : undefined}
+                save={spectrum && measured === cells.length ? () => gridReport(result) : undefined}
               />
               {!cell.scene ? (
                 <p className="warning">These ratios remove the entire stone.</p>
@@ -505,7 +448,11 @@ export function OptimizerDialog({ ws }: ToolProps) {
                   onChange={setOverlay}
                 />
                 <span role="status">
-                  {finished} / {cells.length}
+                  {measured < cells.length
+                    ? 'Measuring ' + measured + '/' + cells.length
+                    : finished < cells.length
+                      ? 'Rendering ' + finished + '/' + cells.length
+                      : 'Ready'}
                 </span>
               </div>
             </>

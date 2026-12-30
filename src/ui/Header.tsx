@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  TriangleAlert,
   ArrowDownUp,
   ArrowUpFromLine,
   BookOpen,
@@ -36,6 +37,8 @@ import {
   Lightbulb,
   Menu as Bars,
   Move3D,
+  Maximize,
+  Minimize,
   Orbit,
   Pencil,
   Printer,
@@ -70,8 +73,29 @@ const transformIcons = [Scale3d, StretchHorizontal, Move3D, RotateCcw, FlipHoriz
 
 export function Header({ ws }: { ws: Workspace }) {
   const { open, undo, redo, save, design, loadFile, tool } = ws
+  const importNotes = (ws.report?.warnings ?? design.exchange?.warnings)?.length ?? 0
+  const titleHint = importNotes
+    ? 'Review ' +
+      importNotes +
+      (importNotes === 1 ? ' import note' : ' import notes') +
+      ' and edit design details'
+    : 'Edit design details'
   const file = useRef<HTMLInputElement>(null)
   const browse = () => file.current?.click()
+  const [full, fullscreen] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const sync = () => fullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggleScreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      ws.setMessage('This browser could not switch to full screen. Try its View menu.')
+    }
+  }
   const command =
     typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
   const fileItems: MenuItems = [
@@ -81,8 +105,18 @@ export function Header({ ws }: { ws: Workspace }) {
       icon: <FilePlus2 />,
       action: () => open('new'),
     },
-    { label: 'Open project…', shortcut: command + 'O', icon: <FolderOpen />, action: browse },
-    { label: 'Browse folder…', icon: <FolderSearch />, action: () => ws.browseFiles() },
+    {
+      label: 'Open project…',
+      shortcut: ws.prefs.openCollection ? undefined : command + 'O',
+      icon: <FolderOpen />,
+      action: browse,
+    },
+    {
+      label: 'Browse folder…',
+      shortcut: ws.prefs.openCollection ? command + 'O' : undefined,
+      icon: <FolderSearch />,
+      action: () => ws.browseFiles(),
+    },
     { label: 'Design library', icon: <Library />, action: () => open('library') },
     ...(picker.showOpenFilePicker && picker.showSaveFilePicker
       ? [{ label: 'Link local file…', icon: <FolderSync />, action: ws.linkProject }]
@@ -140,6 +174,15 @@ export function Header({ ws }: { ws: Workspace }) {
       action: () => ws.setWide(!ws.wide),
       shortcut: 'F',
     },
+    ...(document.fullscreenEnabled
+      ? [
+          {
+            label: full ? 'Exit full screen' : 'Enter full screen',
+            icon: full ? <Minimize /> : <Maximize />,
+            action: () => void toggleScreen(),
+          },
+        ]
+      : []),
     { label: 'Cutting instructions', icon: <ClipboardList />, action: () => open('instructions') },
     { label: 'Material and lighting', icon: <Sun />, action: () => open('material') },
     null,
@@ -257,7 +300,8 @@ export function Header({ ws }: { ws: Workspace }) {
         }
         if (key === 'o') {
           e.preventDefault()
-          browse()
+          if (ws.prefs.openCollection) ws.browseFiles()
+          else browse()
         }
         if (key === 'p') {
           e.preventDefault()
@@ -335,9 +379,14 @@ export function Header({ ws }: { ws: Workspace }) {
         />
       </div>
       <div className="title-wrap">
-        <button className="project-title" title="Edit design details" onClick={() => open('info')}>
+        <button
+          className="project-title"
+          title={titleHint}
+          aria-description={titleHint}
+          onClick={() => open('info')}
+        >
           <span>{design.title}</span>
-          <Pencil />
+          {importNotes ? <TriangleAlert className="import-mark" aria-hidden="true" /> : <Pencil />}
         </button>
       </div>
       <div className="header-right">

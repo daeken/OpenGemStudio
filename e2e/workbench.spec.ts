@@ -24,7 +24,12 @@ async function menu(p: Page, group: string, name: string) {
   await p.getByRole('menuitem', { name, exact: true }).click()
 }
 async function file(p: Page, name: string) {
-  const [f] = await Promise.all([p.waitForEvent('download'), button(p, name).click()])
+  // The event is emitted after rendering. Slow software WebAssembly and
+  // GIF encoders can exceed the normal interaction timeout.
+  const [f] = await Promise.all([
+    p.waitForEvent('download', { timeout: 45000 }),
+    button(p, name).click(),
+  ])
   return {
     name: f.suggestedFilename(),
     buffer: await readFile(await f.path()),
@@ -47,6 +52,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 
 test('exports, reloads and edits all four exchange formats', async ({ page }) => {
+  test.setTimeout(90000)
   const files = []
   for (const ext of ['gcs', 'gem', 'asc', 'psdd']) {
     await menu(page, 'File', 'Export design…')
@@ -195,13 +201,11 @@ test('imports material and lighting libraries and writes RGB PNG and XML', async
   const light = new Uint8ClampedArray(256 * 256 * 4)
   for (let i = 0; i < light.length; i += 4) light.set([i % 256, 128, 90, 255], i)
   const png = await lightPng(packPanorama(light, 'Silver'))
-  await page
-    .getByLabel('Load GCS light PNG')
-    .setInputFiles({
-      name: 'Silver.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(await png.arrayBuffer()),
-    })
+  await page.getByLabel('Load GCS light PNG').setInputFiles({
+    name: 'Silver.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(await png.arrayBuffer()),
+  })
   await expect(dialog(page)).toContainText('Silver · 256')
   const exported = await file(page, 'RGB PNG')
   expect(exported.buffer[25]).toBe(2)
@@ -568,9 +572,49 @@ test('keeps archived reference drawings separate from editable schedules', async
   await expect(button(page, 'Bottom')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Back to collection').click()
   await button(page, 'Close').click()
-  await open(page).setInputFiles(payload('GX01001.WMF', lineArt(true)))
+  await open(page).setInputFiles(payload('GX01001.WMF', lineArt(true, true)))
   await browse.click()
-  await expect(page.getByLabel('DataVue line drawing').locator('text')).toHaveText('<B>')
+  const drawing = page.getByLabel('DataVue line drawing')
+  await expect(drawing.locator('text')).toHaveText('<B>')
+  await expect(drawing.locator('text')).toHaveAttribute('font-weight', '700')
+  await expect(drawing.locator('path')).toHaveCount(3)
+  await expect(drawing.locator('path').first()).toHaveAttribute('fill', '#4591cc')
+  await expect(drawing.locator('path').last()).toHaveAttribute('fill-rule', 'nonzero')
+  await button(page, 'Outlines').click()
+  await expect(drawing.locator('path')).toHaveCount(1)
+  await expect(drawing.locator('path')).toHaveAttribute('fill', 'none')
+  const initial = await drawing.boundingBox()
+  expect(initial!.width).toBeGreaterThan(200)
+  expect(initial!.height).toBeGreaterThan(200)
+  for (const level of [2, 4]) {
+    await button(page, level + '×').click()
+    const viewport = dialog(page).locator('.archive-canvas')
+    await expect
+      .poll(async () => Math.round((await drawing.boundingBox())!.width / initial!.width))
+      .toBe(level)
+    // All drawing edges must be reachable, even when the zoom exceeds the viewport.
+    const errors = await viewport.evaluate((el) => {
+      const origin = el.getBoundingClientRect()
+      const sheet = el.firstElementChild!
+      el.scrollTo(0, 0)
+      const start = sheet.getBoundingClientRect()
+      el.scrollTo(el.scrollWidth, el.scrollHeight)
+      const end = sheet.getBoundingClientRect()
+      return [
+        start.left - origin.left - el.clientLeft,
+        start.top - origin.top - el.clientTop,
+        end.right - origin.left - el.clientLeft - el.clientWidth,
+        end.bottom - origin.top - el.clientTop - el.clientHeight,
+      ]
+    })
+    expect(
+      errors.every((n) => Math.abs(n) < 1.6),
+      errors.join(', '),
+    ).toBe(true)
+  }
+  await button(page, 'Fit drawing').click()
+  await button(page, 'Stored colors').click()
+  await expect(drawing.locator('path').first()).toHaveAttribute('stroke', 'none')
   await expect(button(page, 'Open cut')).toHaveCount(0)
   await button(page, 'Back to collection').click()
   await page
@@ -589,6 +633,7 @@ test('keeps archived reference drawings separate from editable schedules', async
 test('turns saved solids back into editable facets without accepting open shells', async ({
   page,
 }) => {
+  test.setTimeout(90000)
   const files = []
   for (const format of ['OBJ', 'STL', 'DXF']) {
     await menu(page, 'Export', '3D model')
@@ -598,7 +643,10 @@ test('turns saved solids back into editable facets without accepting open shells
     await open(page).setInputFiles(input)
     await expect(page.locator('.toast')).toContainText('Recovered editable facets')
     await expect(page.locator('.status')).toContainText('73 facets')
-    await menu(page, 'File', 'Design details')
+    const notice = page.locator('.project-title')
+    await expect(notice).toHaveAccessibleDescription(/Review \d+ import note/)
+    await expect(notice.locator('.import-mark')).toBeVisible()
+    await notice.click()
     const info = dialog(page).locator('.import-report')
     await expect(info).toContainText('Reconstructed from ' + format)
     await expect(info).toContainText('cutting order')
@@ -618,6 +666,7 @@ test('turns saved solids back into editable facets without accepting open shells
 })
 
 test('fine tunes each tangent ratio with an optional spectral preview', async ({ page }) => {
+  test.setTimeout(90000)
   await menu(page, 'Edit', 'Tangent ratio')
   await button(page, 'Fine pavilion ratio').click()
   const p = page.getByRole('slider', { name: 'Pavilion ratio slider' })
@@ -631,7 +680,7 @@ test('fine tunes each tangent ratio with an optional spectral preview', async ({
   await expect(field(page, 'Crown ratio')).toHaveValue('90.000')
   await button(page, 'Pleochroma transform preview').click()
   await expect(button(page, 'Pleochroma transform preview')).toContainText('Aquamarine', {
-    timeout: 18000,
+    timeout: 45000,
   })
   await button(page, 'Cancel').click()
   await expect(page.locator('.status')).toContainText('73 facets')
@@ -640,7 +689,7 @@ test('fine tunes each tangent ratio with an optional spectral preview', async ({
 test('compares a grid of cuts in Pleochroma with the saved axes and exports face-up readings', async ({
   page,
 }) => {
-  test.setTimeout(95000)
+  test.setTimeout(165000)
   await button(page, 'Open Pleochroma optics').click()
   await page.getByLabel('Spectral material', { exact: true }).selectOption('Tanzanite')
   await button(page, 'In table plane').click()
@@ -655,8 +704,8 @@ test('compares a grid of cuts in Pleochroma with the saved axes and exports face
   await labels.selectOption('Brilliance')
   await page.getByLabel('Grid divisions').selectOption('3 × 3')
   const grid = dialog(page).locator('.opt-cells')
-  await expect(grid.locator('canvas.ready')).toHaveCount(9, { timeout: 55000 })
-  await expect(grid.locator('.opt-number')).toHaveCount(9)
+  await expect(grid.locator('.opt-number')).toHaveCount(9, { timeout: 45000 })
+  await expect(button(page, 'Download grid CSV')).toBeEnabled()
   expect(await readings.allTextContents()).toEqual(reference)
   await expect(grid.locator('button[aria-pressed=true]')).toHaveText(reference[0])
   const csv = await file(page, 'Download grid CSV')
@@ -667,6 +716,9 @@ test('compares a grid of cuts in Pleochroma with the saved axes and exports face
   expect(rows[5]).toContain(',90,90,35,')
   expect(rows[5]).toContain('"Measured"')
   expect(Number(rows[5].split(',')[12]).toFixed(1) + '%').toBe(reference[0])
+  await expect(grid.locator('canvas.ready')).toHaveCount(9, { timeout: 96000 })
+  await expect(dialog(page).locator('.opt-overlay [role=status]')).toHaveText('Ready')
+  expect(await readings.allTextContents()).toEqual(reference)
   await grid.locator('button').first().click()
   await expect(grid.locator('button').first()).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Refine').click()
@@ -735,4 +787,120 @@ test('remembers a read-only folder handle, rescans on demand and forgets it', as
   await menu(page, 'File', 'Browse folder…')
   await expect(button(page, 'Remember a folder…')).toBeVisible()
   await expect(cards).toHaveCount(0)
+})
+
+test('sweeps a saved crystal through positive and negative tilts and plots optical units', async ({
+  page,
+}) => {
+  test.setTimeout(150000)
+  await button(page, 'Open Pleochroma optics').click()
+  await page.getByLabel('Spectral material', { exact: true }).selectOption('Tanzanite')
+  await button(page, 'In table plane').click()
+  await input(page, 'Axis roll', '35')
+  const readings = dialog(page).locator('.spec-metrics span')
+  await expect(readings.first()).toContainText('%', { timeout: 45000 })
+  const values = await readings.allTextContents()
+  await button(page, 'Save settings').click()
+  await menu(page, 'Tools', 'Tilt performance')
+  await button(page, 'Pleochroma tilt').click()
+  await input(page, 'Range', '22')
+  const graph = dialog(page).locator('.tilt-plot canvas')
+  await expect(graph).toHaveAttribute('aria-label', /Tilt X.*Tanzanite.*Optics.*22 degrees/, {
+    timeout: 45000,
+  })
+  const plots = dialog(page).locator('.optical-values strong')
+  await expect(plots.first()).toContainText('%', { timeout: 40000 })
+  expect(await plots.allTextContents()).toEqual([values[0], values[1], values[2], values[4]])
+  await button(page, 'Fire').click()
+  await expect(plots).toHaveText(values[3])
+  await button(page, 'Doubling').click()
+  await expect(plots).toHaveText(values[5])
+  await button(page, 'Angular zones').click()
+  await expect(plots).toHaveCount(5)
+  await expect(plots.first()).toContainText('%')
+  await expect(button(page, 'CSV')).toBeEnabled({ timeout: 92000 })
+  const csv = await file(page, 'CSV')
+  const rows = csv.buffer.toString().trim().split(/\r?\n/)
+  expect(rows).toHaveLength(42)
+  expect(rows[0]).toContain('tilt_deg')
+  expect(rows[0]).toContain('doubling_arcmin')
+  expect(rows[1]).toContain('"X",-22,"Tanzanite"')
+  expect(rows[21]).toContain('"X",0,"Tanzanite"')
+  expect(rows[41]).toContain('"X",22,"Tanzanite"')
+  expect(rows[41]).toContain(',90,90,35,')
+  expect(Number(rows[21].split(',')[12]).toFixed(1) + '%').toBe(values[0])
+  await graph.press('Home')
+  await expect(graph).toHaveAttribute('aria-valuenow', '-22')
+  await graph.press('End')
+  await expect(graph).toHaveAttribute('aria-valuenow', '22')
+  const png = await file(page, 'Graph PNG')
+  expect(png.buffer.readUInt32BE(16)).toBe(1160)
+  await button(page, 'Tilt Y').click()
+  await expect(button(page, 'CSV')).toBeDisabled()
+  await expect(graph).toHaveAttribute('aria-label', /Tilt Y.*Tanzanite/, { timeout: 45000 })
+  await button(page, 'Tilt GIF').click()
+  await expect(page.getByLabel('Renderer', { exact: true })).toHaveValue('Pleochroma')
+  await expect(field(page, 'Tilt range')).toHaveValue('22')
+})
+
+test('chooses a default open shortcut and toggles native full screen where available', async ({
+  page,
+}) => {
+  test.setTimeout(50000)
+  await menu(page, 'Edit', 'Preferences')
+  await page.getByLabel('Open shortcut').selectOption('Browse folder')
+  await button(page, 'Apply').click()
+  await page.reload()
+  await expect(page.locator('.orbit canvas.ready')).toBeVisible()
+  await page.keyboard.press('Control+o')
+  await expect(button(page, 'Choose folder')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await menu(page, 'View', 'Enter full screen')
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement))
+      .toBe(true)
+    await menu(page, 'View', 'Exit full screen')
+    await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true)
+  }
+  await menu(page, 'Edit', 'Preferences')
+  await expect(page.getByLabel('Open shortcut')).toHaveValue('Browse folder')
+  await button(page, 'Restore defaults').click()
+  await expect(page.getByLabel('Open shortcut')).toHaveValue('System picker')
+})
+
+test('keeps a wrapped cutting note and its import alert when a project is reopened', async ({
+  page,
+}) => {
+  const title = page.locator('.project-title')
+  await expect(title.locator('.import-mark')).toHaveCount(0)
+  const starter = await file(page, 'Save project')
+  await open(page).setInputFiles({
+    name: 'Wrapped.asc',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(
+      [
+        'GemCad 4.51',
+        'g 96 0',
+        'y 4 y',
+        'I 1.54',
+        'a -45 0.4 96 24 48 72 G ',
+        'Align corner',
+        'a 0 0.3 0',
+        '',
+      ].join('\r\n') + '\0'.repeat(35),
+    ),
+  })
+  await expect(title.locator('.import-mark')).toBeVisible()
+  const saved = await file(page, 'Save project')
+  expect(deserialize(saved.buffer.toString()).tiers[0].note).toBe('Align corner')
+  await open(page).setInputFiles(starter)
+  await expect(title.locator('.import-mark')).toHaveCount(0)
+  await open(page).setInputFiles(saved)
+  await expect(title.locator('.import-mark')).toBeVisible()
+  await title.click()
+  const info = dialog(page).locator('.import-report')
+  await expect(info).toContainText('wrapped tier note')
+  await expect(info).toContainText('35 bytes of trailing NUL padding')
+  await button(page, 'Cancel').click()
 })
