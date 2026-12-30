@@ -1,0 +1,62 @@
+.dialog{background:var(--surface);color:var(--text);border-radius:14px;border:1px solid var(--edge);padding:0;width:min(450px,95vw);max-width:96vw;max-height:92dvh;overflow:hidden;box-shadow:0 16px 90px #0006;font-size:13px}
+.dialog[open]{display:flex;flex-direction:column;animation:appear .16s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.dialog::backdrop{background:rgba(4,8,14,.61);backdrop-filter:blur(3px)}
+.dialog-header,.dialog-footer{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.dialog-header{border-bottom:1px solid var(--line);justify-content:space-between;padding:13px 17px 13px 23px}
+.dialog-header h2{font-size:16px;overflow-wrap:anywhere}
+.dialog-header h2 svg{color:var(--bright);width:18px;height:18px}
+.dialog-content{overflow:auto;padding:22px;overscroll-behavior:contain}
+.dialog-footer{padding:15px 22px;justify-content:flex-end;border-top:1px solid var(--line)}
+.dialog-footer>.btn{min-width:76px}
+.dialog-footer .push{margin-right:auto;padding:0 5px}
+.dialog-content>.stack>.row>.select{min-width:120px}
+.dialog p{font-size:12px;line-height:1.62}
+.dialog .numeric{width:104px}
+.dialog .field>.numeric{width:100%}
+.dialog .range{margin-top:12px}
+.dialog .field>span{color:var(--sub)}
+.dialog .slider-field .numeric{height:32px}
+.dialog .row>.numeric input{font-size:13px}
+.dialog .field-name{font-size:13px}
+.dialog .stack h3{font-size:14px;line-height:1.35}
+.dialog .warning{margin:0}
+.gear-selector{display:flex;align-items:center;gap:10px}
+.gear-selector .numeric{min-width:87px;flex:1}
+.quick-gears{display:flex;align-items:center;gap:5px}
+.quick-gears .btn,.gear-list .btn{font:12px var(--mono);padding:0 11px;min-height:33px}
+.gear-list{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.gear-list .fractional{color:var(--warn)}
+.accents{display:flex;align-items:center;gap:8px}
+.accents button{width:23px;height:23px;color:#0c1520;border-radius:50%}
+.accents button svg{stroke-width:2.4}
+.rough-preview{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:16px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--sunken)}
+.rough-preview .stack{gap:10px}
+.rough-preview .row{font-size:12px}
+.rough-preview .numeric{width:108px;background:var(--panel)}
+.library-dialog{width:min(870px,96vw)}
+.design-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.design-card{width:100%;border-radius:10px;display:block;overflow:hidden;text-align:left;background:var(--panel);border:1px solid var(--edge);padding:0 0 12px}
+.design-card:hover:not(:disabled){border-color:var(--bright)}
+.design-image{overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 50%,#283641,#10141b);border-bottom:1px solid var(--line);aspect-ratio:1.32;margin-bottom:11px}
+.design-image .stone{width:68%;transition:transform .18s}
+.design-card:hover .stone{transform:scale(1.05)}
+.design-card strong,.design-card span{margin:0 13px;font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 26px)}
+.design-card span{color:var(--sub);font-size:11px;margin-top:4px;font-weight:430}
+.edge-dialog{align-self:flex-end;margin:auto auto max(12px,7vh)}
+.edge-dialog::backdrop{backdrop-filter:none;background:#0003}
+.fractions{margin-top:18px;gap:4px}
+.fractions .btn{flex:1;padding:0 6px}
+@media(max-width:760px){
+ .dialog-header{padding:10px 13px 10px 16px}
+ .dialog-content{padding:16px}
+ .dialog-footer{padding:12px 16px;gap:7px}
+ .quick-gears .btn{padding:0 8px}
+ .design-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .library-tabs{flex-wrap:wrap}
+ .rough-preview{grid-template-columns:34% 1fr;padding:10px;gap:10px}
+ .rough-preview .row{gap:4px}
+ .rough-preview .numeric{width:93px}
+}
+@media(max-width:410px){.quick-gears .btn:first-child{display:none}.dialog-footer .btn{font-size:12px;padding:0 9px;min-width:63px}}
+@media(max-width:350px){.quick-gears .btn:nth-child(2){display:none}.rough-preview{display:block}.rough-preview .preview{max-width:100px}.dialog-footer .push{max-width:80px;white-space:normal}}

@@ -4,7 +4,7 @@ import type { Face, Mesh, Plane, View } from './types'
 export const crownView: View = {yaw:0,tilt:0,zoom:1}
 export const pavilionView: View = {yaw:0,tilt:180,zoom:1}
 export const profileView: View = {yaw:0,tilt:90,zoom:1}
-export const studioView: View = {yaw:2,tilt:62,roll:14,zoom:1,perspective:true}
+export const studioView: View = {yaw:-16,tilt:61,roll:14,zoom:1,perspective:true}
 export const orientations: Record<string,View> = {
   '3D view':studioView, Crown:crownView, Pavilion:pavilionView, Profile:profileView,
   'Right side':{tilt:90,yaw:-90,zoom:1}, Isometric:{tilt:54.736,yaw:45,zoom:1}
