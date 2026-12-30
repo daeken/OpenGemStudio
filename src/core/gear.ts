@@ -16,6 +16,14 @@ export const uniqueIndices = (values: number[], gear: number) =>
     .sort((a, b) => a - b)
     .filter((i, k, all) => k === 0 || !approx(all[k - 1], i))
 
+// Index lists shown in an editor must round-trip fractional teeth accurately.
+// Put the active cutting plane first, even when the list wraps around zero.
+export function indexInput(indices: number[], gear: number, primary = indices[0]) {
+  const first = indices.findIndex((i) => approx(i, primary))
+  const ordered = first > 0 ? [...indices.slice(first), ...indices.slice(0, first)] : indices
+  return ordered.map((i) => (i || gear).toFixed(12).replace(/\.?0+$/, '')).join(' ')
+}
+
 export interface Pattern {
   base: number
   symmetry: number
@@ -35,7 +43,11 @@ export function generateIndices(gear: number, { base, symmetry, mirror, round }:
 }
 
 export function parseIndices(input: string, gear: number): number[] {
-  if (!/^\s*\d+(?:\.\d+)?(?:[\s,\-–/]+\d+(?:\.\d+)?)*\s*$/.test(input)) return []
+  if (
+    input.length > 24000 ||
+    !/^\s*\d+(?:\.\d+)?(?:(?:\s*[,\-–/]\s*|\s+)\d+(?:\.\d+)?)*\s*$/.test(input)
+  )
+    return []
   const values = input
     .trim()
     .split(/[\s,\-–/]+/)
@@ -52,7 +64,7 @@ export function inferPattern(indices: number[], gear: number): Pattern | null {
     return result.length === indices.length && result.every((v, i) => approx(v, indices[i]))
   }
   const simple = { base: indices[0], symmetry, mirror: 0, round: false }
-  if (test(simple)) return simple
+  if (symmetry <= gear && test(simple)) return simple
   if (symmetry % 2 === 0) {
     const spacing = (gear * 2) / symmetry
     const gap = indices[1] - indices[0]
@@ -62,7 +74,7 @@ export function inferPattern(indices: number[], gear: number): Pattern | null {
     if (mirror > EPS && test(pair)) return pair
   }
   const rounded = { ...simple, round: true }
-  return test(rounded) ? rounded : null
+  return symmetry <= gear && test(rounded) ? rounded : null
 }
 
 export function direction(index: number, gear: number, angle: number, side: Side): Vec {

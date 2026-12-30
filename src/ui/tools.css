@@ -698,7 +698,7 @@
   stroke: #182831;
   stroke-width: 0.88;
 }
-.sheet-diagrams .drawing > text {
+.sheet-diagrams .drawing .tier-reference text {
   font: 600 48px var(--mono);
   paint-order: stroke fill;
   stroke: white;
@@ -1144,8 +1144,15 @@
   box-shadow: inset 0 0 0 1px var(--bright);
   background: color-mix(in srgb, var(--accent) 12%, #11161d);
 }
-.opt-cells .stone {
+.opt-cells canvas {
   pointer-events: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+.opt-cells button {
+  min-width: 0;
 }
 .opt-current {
   display: grid;
@@ -1334,4 +1341,74 @@
     transition: none !important;
     animation: none !important;
   }
+}
+.recipe {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+}
+.recipe td,
+.recipe th {
+  text-align: right;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.recipe th {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--sub);
+}
+.recipe td {
+  font-family: var(--mono);
+}
+.recipe td:first-child,
+.recipe th:first-child {
+  text-align: left;
+}
+.recipe td:first-child {
+  color: var(--bright);
+  font-weight: 600;
+}
+@media (max-width: 410px) {
+  .recipe td,
+  .recipe th {
+    padding: 6px 1px;
+    font-size: 11px;
+  }
+}
+.dialog-header.draggable {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.edge-dialog {
+  width: min(336px, 94vw);
+  margin: auto auto 12px;
+}
+.edge-dialog.edge-top {
+  margin: 12px auto auto;
+}
+@media (min-width: 950px) {
+  .edge-dialog,
+  .edge-dialog.edge-top {
+    margin: auto 14px auto auto;
+  }
+}
+.edge-dialog .dialog-content {
+  padding: 15px;
+}
+.edge-dialog .dialog-header {
+  padding: 9px 13px 9px 16px;
+}
+.edge-dialog .dialog-footer {
+  padding: 10px 15px;
+}
+.edge-dialog .fractions {
+  margin-top: 10px;
+}
+.edge-distances {
+  margin-top: 12px;
+}
+.edge-dialog p.warning {
+  margin: 10px 0 0;
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ClipboardList, Download, Printer } from 'lucide-react'
+import { diagramCodes } from '../core/annotations'
 import { crownView, pavilionView, profileView } from '../core/camera'
 import { download, filename } from '../core/export'
 import { indexLabel } from '../core/gear'
@@ -26,8 +27,8 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
   const tiers = d.tiers.filter((t) => !t.hidden && (t.preform || visible.has(t.id)))
   const hidden = d.tiers.filter((t) => t.hidden)
   const removed = d.tiers.filter((t) => !t.hidden && !t.preform && !visible.has(t.id))
-  const labels = new Map(tiers.map((t) => [t.id, t.label]))
-  const girdles = new Map(tiers.filter((t) => t.angle === 90).map((t) => [t.id, t.label]))
+  const labels = diagramCodes(tiers)
+  const girdles = new Map(tiers.filter((t) => t.angle === 90).map((t) => [t.id, labels.get(t.id)!]))
   const [w, l, h] = mesh.size.map((n) => (n * d.scale).toFixed(2))
   const directions = [
     ['Crown', crownView],
@@ -118,7 +119,8 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
           {tiers.map((t) => (
             <tr key={t.id}>
               <td>
-                <strong>{t.label}</strong>
+                <strong>{labels.get(t.id)}</strong>
+                {labels.get(t.id) !== t.label && <div>{t.label}</div>}
               </td>
               <td>{t.side}</td>
               <td>{t.angle.toFixed(ws.prefs.precision)}°</td>

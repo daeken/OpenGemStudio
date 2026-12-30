@@ -136,6 +136,16 @@ export function Header({ ws }: { ws: Workspace }) {
       action: () => ws.setShowEdges(!ws.showEdges),
     },
     {
+      label: 'Face-on index ring',
+      icon: ws.showRing ? <Check /> : <Cog />,
+      action: () => ws.setShowRing(!ws.showRing),
+    },
+    {
+      label: 'Render inset',
+      icon: ws.showInset ? <Check /> : <Gem />,
+      action: () => ws.setShowInset(!ws.showInset),
+    },
+    {
       label: 'Cutting diagrams',
       icon: ws.showDiagrams ? <Check /> : <Layers3 />,
       action: () => ws.setShowDiagrams(!ws.showDiagrams),

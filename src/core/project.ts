@@ -3,7 +3,7 @@ import { approx } from './math'
 import { build } from './mesh'
 import type { Design, Material, RenderOptions, Tier } from './types'
 
-export const limits = { tiers: 512, planes: 1536, gear: 512, bytes: 2_000_000 }
+export const limits = { tiers: 512, planes: 1536, gear: 512, bytes: 8_000_000 }
 export const fileType = 'OpenGemStudio'
 export const version = 1
 
@@ -135,7 +135,8 @@ export function parseDesign(raw: unknown): Design {
 }
 
 export function deserialize(text: string) {
-  if (text.length > limits.bytes) throw new Error('This file exceeds the 2 MB project limit.')
+  if (text.length > limits.bytes || new TextEncoder().encode(text).byteLength > limits.bytes)
+    throw new Error('This file exceeds the 8 MB project limit.')
   let data: unknown
   try {
     data = JSON.parse(text)

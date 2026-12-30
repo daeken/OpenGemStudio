@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { studioView } from '../core/camera'
-import { commitCut, cutSetup, newId, solve, uncut, type Cut } from '../core/cut'
+import { commitCut, cutSetup, newId, remapDraft, solve, uncut, type Cut } from '../core/cut'
 import { examples } from '../core/designs'
 import { download, filename } from '../core/export'
 import { build } from '../core/mesh'
@@ -69,10 +69,17 @@ function settings(): Settings {
   return defaults
 }
 
-function readProjects(): Stored[] {
+function storedSnapshot() {
+  try {
+    return localStorage.getItem(key) ?? '[]'
+  } catch {
+    return null
+  }
+}
+function readProjects(snapshot: string | null): Stored[] {
   const saved: Stored[] = []
   try {
-    const list = JSON.parse(localStorage.getItem(key) || '[]')
+    const list = JSON.parse(snapshot || '[]')
     if (!Array.isArray(list)) return []
     for (const item of list.slice(0, 16)) {
       if (typeof item?.id !== 'string' || !Number.isFinite(item.time)) continue
@@ -97,7 +104,9 @@ function initialSetup(d: Design) {
   )
 }
 export function useWorkspace() {
-  const [library, setLibrary] = useState<Stored[]>(readProjects)
+  const [initialSnapshot] = useState(storedSnapshot)
+  const snapshot = useRef(initialSnapshot)
+  const [library, setLibrary] = useState<Stored[]>(() => readProjects(initialSnapshot))
   const [current, setCurrent] = useState<Stored>(() => library[0] || record(examples[0]))
   const design = current.design
   const [past, setPast] = useState<Design[]>([])
@@ -116,6 +125,12 @@ export function useWorkspace() {
   const [showGrid, setShowGrid] = useState(true)
   const [showDiagrams, setShowDiagrams] = useState(true)
   const [showEdges, setShowEdges] = useState(true)
+  const [showRing, setShowRing] = useState(true)
+  const [showInset, showInsetPanel] = useState(false)
+  function setShowInset(enabled: boolean) {
+    showInsetPanel(enabled)
+    if (enabled && style === 'Render') setStyle('Solid')
+  }
   const [spin, setSpin] = useState(false)
   const [transformMode, setTransformMode] = useState('Tangent ratio')
   const [exportMode, setExportMode] = useState('Image')
@@ -127,13 +142,16 @@ export function useWorkspace() {
   const visible = cut.dirty && result.mesh && !result.error ? result.candidate : design
 
   useEffect(() => {
-    const projects = [current, ...readProjects().filter((item) => item.id !== current.id)].slice(
-      0,
-      16,
-    )
+    // Only validate the recent designs again when another tab changed storage.
+    // A denied storage write still leaves the in-memory library available.
+    const saved = storedSnapshot()
+    const others = saved !== null && saved !== snapshot.current ? readProjects(saved) : library
+    const projects = [current, ...others.filter((item) => item.id !== current.id)].slice(0, 16)
     setLibrary(projects)
     try {
-      localStorage.setItem(key, JSON.stringify(projects))
+      const text = JSON.stringify(projects)
+      localStorage.setItem(key, text)
+      snapshot.current = text
       setStored(true)
     } catch {
       setStored(false)
@@ -188,7 +206,7 @@ export function useWorkspace() {
     return true
   }
   function open(next: Tool) {
-    if (next !== 'tier' && next !== 'preferences' && next !== 'help' && !allowDiscard()) return
+    if (!['tier', 'preferences', 'help', 'about', 'gear'].includes(next) && !allowDiscard()) return
     setPicking(false)
     setTool(next)
   }
@@ -225,6 +243,12 @@ export function useWorkspace() {
     setFuture([])
     switchTo(d, selected)
     if (notice) setMessage(notice)
+    return true
+  }
+  function changeGear(next: Design, round: boolean) {
+    if (next.gear === design.gear) return true
+    if (!change(next)) return false
+    if (cut.dirty) setCut(remapDraft(cut, design.gear, next.gear, round))
     return true
   }
   function replace(d: Design, existing?: string) {
@@ -291,7 +315,7 @@ export function useWorkspace() {
   }
   async function loadFile(file: File) {
     try {
-      if (file.size > limits.bytes) throw new Error('This file exceeds the 2 MB project limit.')
+      if (file.size > limits.bytes) throw new Error('This file exceeds the 8 MB project limit.')
       const next = deserialize(await file.text())
       replace(next)
     } catch (e) {
@@ -361,7 +385,12 @@ export function useWorkspace() {
     setShowDiagrams,
     showEdges,
     setShowEdges,
+    showRing,
+    setShowRing,
+    showInset,
+    setShowInset,
     change,
+    changeGear,
     replace,
     patchTier,
     remove,

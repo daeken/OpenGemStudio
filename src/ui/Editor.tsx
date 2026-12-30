@@ -20,7 +20,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react'
-import { indexLabel, normalize } from '../core/gear'
+import { indexInput, indexLabel, normalize } from '../core/gear'
 import { approx, clean, mod, TAU } from '../core/math'
 import { Field, IconButton, Slider, Stepper } from './controls'
 import { SideIcon } from './Sequence'
@@ -249,7 +249,7 @@ export function Editor({ ws }: { ws: Workspace }) {
         </h2>
         <div className="row header-tools">
           <button className="tier-details" title="Tier details" onClick={() => ws.open('tier')}>
-            {result.tier.label}
+            <span title={result.tier.label}>{result.tier.label}</span>
             <Ellipsis />
           </button>
           <IconButton
@@ -289,9 +289,7 @@ export function Editor({ ws }: { ws: Workspace }) {
               onClick={() =>
                 update({
                   manual: !cut.manual,
-                  input: result.indices
-                    .map((i) => (i || gear).toFixed(12).replace(/\.?0+$/, ''))
-                    .join(' '),
+                  input: indexInput(result.indices, gear, result.primary),
                 })
               }
             >
@@ -355,6 +353,7 @@ export function Editor({ ws }: { ws: Workspace }) {
             return (
               <div className="mast-field" key={key}>
                 <Slider
+                  wheel
                   label={label}
                   icon={isAngle ? <TriangleRight /> : <Layers />}
                   unit={isAngle ? '°' : '%'}
@@ -459,6 +458,11 @@ export function Editor({ ws }: { ws: Workspace }) {
         {cut.dirty && result.error && (
           <p className="warning" role="status">
             {result.error}
+          </p>
+        )}
+        {cut.dirty && !result.error && result.count < result.indices.length && (
+          <p className="warning" role="status">
+            {result.count} of {result.indices.length} facets remain after all cuts.
           </p>
         )}
         <div className="row">

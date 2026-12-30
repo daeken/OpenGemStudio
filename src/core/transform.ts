@@ -3,26 +3,27 @@ import { direction, mapIndices, uniqueIndices } from './gear'
 import { build, ROUGH } from './mesh'
 import type { Design, Mesh, Tier } from './types'
 
-function growIfFinished(design: Design, candidate: Design) {
+function growIfFinished(original: Mesh | null, candidate: Design) {
   // A centered rectangular stock is only a limit while some original faces remain.
   // Enlarge it if an affine transformation would clip a fully faceted stone.
-  const original = build(design)
-  if (!original || original.faces.some((f) => f.tier === ROUGH)) return candidate
+  if (!original || original.faces.some((f) => f.tier === ROUGH))
+    return { design: candidate, mesh: build(candidate) }
   const expanded = build({ ...candidate, rough: candidate.rough.map((x) => x * 4) as Vec })
-  if (!expanded || expanded.faces.some((f) => f.tier === ROUGH)) return candidate
+  if (!expanded || expanded.faces.some((f) => f.tier === ROUGH))
+    return { design: candidate, mesh: build(candidate) }
   const rough = candidate.rough.map((x, i) =>
     Math.max(x, 2.001 * Math.max(Math.abs(expanded.min[i]), Math.abs(expanded.max[i]))),
   ) as Vec
-  return { ...candidate, rough }
+  return { design: { ...candidate, rough }, mesh: expanded }
 }
 
 export function rotate(design: Design, pavilion: number, crown = pavilion): Design {
-  return growIfFinished(design, {
+  return growIfFinished(build(design), {
     ...design,
     tiers: design.tiers.map((t) =>
       mapIndices(t, design.gear, (x) => x + (t.side === 'Crown' ? crown : pavilion)),
     ),
-  })
+  }).design
 }
 
 export function reverse(design: Design): Design {
@@ -48,14 +49,14 @@ function stretchTier(t: Tier, k: number, pivot: number, dz: number): Tier {
   }
 }
 
-export function tangentRatio(
+export function tangentVariant(
   design: Design,
   mesh: Mesh,
   pavilion: number,
   crown: number,
   deltaGirdle = 0,
-): Design {
-  return growIfFinished(design, {
+) {
+  return growIfFinished(mesh, {
     ...design,
     tiers: design.tiers.map((t) =>
       t.side === 'Crown'
@@ -63,6 +64,16 @@ export function tangentRatio(
         : stretchTier(t, pavilion, mesh.belt[0], -deltaGirdle / 2),
     ),
   })
+}
+
+export function tangentRatio(
+  design: Design,
+  mesh: Mesh,
+  pavilion: number,
+  crown: number,
+  deltaGirdle = 0,
+): Design {
+  return tangentVariant(design, mesh, pavilion, crown, deltaGirdle).design
 }
 
 export function scaleOutline(

@@ -21,17 +21,98 @@ const sections = [
           <b>43°</b>.
         </li>
         <li>
-          On a fresh cube, try <b>25% depth</b> and watch the facets converge. Increase depth until
-          the flat base disappears.
+          On a fresh cube, try <b>31% depth</b> and watch the flat base disappear. Inspect the tip
+          by dragging the stone or selecting the pavilion diagram.
         </li>
         <li>
           Choose <b>Cut tier</b>. Add a second cut at <b>90°</b> with the same indices to form a
-          girdle. Set depth just beyond the original side faces.
+          girdle. Set depth to <b>18%</b>. See <b>Cut a round</b> to finish the stone.
         </li>
       </ol>
       <p>
         Adjusting a control previews your change. Apply changes to keep it, or press the reset arrow
         to cancel. A hidden or fully cut-away tier appears dimmed.
+      </p>
+    </>,
+  ],
+  [
+    'Cut a round',
+    <>
+      <p>
+        Choose <b>New design</b> with a cubic block and a 96-tooth gear. Set mirror to zero. Click
+        the gear’s center to enter an index. For each row, enter the angle and pattern, set depth
+        last, then press <b>Cut tier</b>.
+      </p>
+      <table className="recipe">
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th>Index</th>
+            <th>Symmetry</th>
+            <th>Angle</th>
+            <th>Depth</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>P1</td>
+            <td>3</td>
+            <td>16</td>
+            <td>43°</td>
+            <td>31%</td>
+          </tr>
+          <tr>
+            <td>G1</td>
+            <td>3</td>
+            <td>16</td>
+            <td>90°</td>
+            <td>18%</td>
+          </tr>
+          <tr>
+            <td>P2</td>
+            <td>96</td>
+            <td>8</td>
+            <td>41.5°</td>
+            <td>Jump</td>
+          </tr>
+          <tr>
+            <td>C1</td>
+            <td>3</td>
+            <td>16</td>
+            <td>39.5°</td>
+            <td>37.68%</td>
+          </tr>
+          <tr>
+            <td>C2</td>
+            <td>96</td>
+            <td>8</td>
+            <td>34.5°</td>
+            <td>Jump</td>
+          </tr>
+          <tr>
+            <td>C3</td>
+            <td>6</td>
+            <td>8</td>
+            <td>18°</td>
+            <td>Jump</td>
+          </tr>
+          <tr>
+            <td>T</td>
+            <td>—</td>
+            <td>—</td>
+            <td>0°</td>
+            <td>Jump</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Choose <b>New cut</b> between rows. Keep <b>Pavilion</b> selected through P2 and switch to{' '}
+        <b>Crown</b> for C1 through T. Each <b>Jump</b> means one click from zero depth.
+      </p>
+      <p>
+        The finished brilliant has 73 faces, including 16 girdle facets. Open{' '}
+        <b>Cutting assistant</b> to replay the sequence. These depths are specific to this model in
+        OpenGemStudio.
       </p>
     </>,
   ],
@@ -68,8 +149,14 @@ const sections = [
     'Working in 3D',
     <>
       <p>
-        Drag to orbit, Shift-drag to roll, scroll to zoom and double-click to reset. The orientation
-        menu jumps to a face-on or side view. Select a diagram to inspect it in solid mode.
+        Drag to orbit, Shift-drag to roll and scroll or pinch to zoom. Double-click to reset the
+        render, or to look straight at the active cutting side in Solid and Wireframe modes. Select
+        a diagram to inspect it in Solid mode.
+      </p>
+      <p>
+        Face-on views show gear positions around the stone. The highlighted ticks track the current
+        tier. Use <b>View → Render inset</b> to keep a second, independently rotatable rendering
+        visible while you cut.
       </p>
       <p>
         Pick a facet to select its tier. Single-facet polish, frost and delete tools appear below
@@ -207,7 +294,7 @@ export function HelpDialog({ ws }: ToolProps) {
         <div>
           {sections.map(([name], i) => (
             <button key={name} aria-pressed={tab === i} onClick={() => setTab(i)}>
-              {i === 5 && <Keyboard />}
+              {name === 'Shortcuts' && <Keyboard />}
               {name}
             </button>
           ))}

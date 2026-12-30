@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { camera, crownView, localVector, project, studioView, world } from '../src/core/camera'
-import { blank, brilliant } from '../src/core/designs'
+import { blank, brilliant, examples } from '../src/core/designs'
 import { dist, dot, mul, sub } from '../src/core/math'
 import { build } from '../src/core/mesh'
 import { criticalAngle, fresnel, Tracer } from '../src/core/optics'
@@ -71,4 +71,45 @@ describe('camera and refraction', () => {
       }
     }
   })
+})
+it('matches exhaustive ray tracing across examples, tilts and wavelength changes', () => {
+  // Traverse adjacent samples back and forth, including misses and edge hits,
+  // to exercise the facet hints in both directions.
+  for (const design of examples) {
+    const stone = build(design)!
+    for (const view of [
+      crownView,
+      studioView,
+      { ...studioView, tilt: 144, yaw: -42, perspective: false },
+    ]) {
+      const fast = new Tracer(stone, view)
+      const full = new Tracer(stone, view, false)
+      for (let y = -12; y <= 12; y++) {
+        for (let j = -14; j <= 14; j++) {
+          const u = (y % 2 === 0 ? j : -j) / 24,
+            v = y / 24
+          const hit = fast.enter(u, v)
+          if (hit !== full.enter(u, v) || (hit && fast.hit.face !== full.hit.face))
+            throw Error('Entry mismatch in ' + design.title + ' at ' + [u, v])
+          if (!hit) continue
+          for (const ri of [design.material.ri, design.material.ri + 0.008]) {
+            const a = fast.follow(ri, 18),
+              b = full.follow(ri, 18)
+            if (
+              a.face !== b.face ||
+              a.end !== b.end ||
+              a.steps !== b.steps ||
+              a.x !== b.x ||
+              a.y !== b.y ||
+              a.z !== b.z ||
+              a.distance !== b.distance ||
+              a.loss !== b.loss
+            ) {
+              expect(a, design.title + ' at ' + [u, v]).toEqual(b)
+            }
+          }
+        }
+      }
+    }
+  }
 })

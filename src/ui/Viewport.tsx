@@ -29,12 +29,32 @@ import {
   screenSize,
   studioView,
 } from '../core/camera'
-import { clamp, dist, lerp, type Vec } from '../core/math'
+import { clamp, dist, dot, lerp, type Vec } from '../core/math'
 import { ROUGH } from '../core/mesh'
+import { direction } from '../core/gear'
+import { meetAngle } from '../core/meet'
 import type { Style, View } from '../core/types'
-import { Actions, Dialog, IconButton, Menu, Slider } from './controls'
-import { Drawing, Stone, useBounds, useOrbit } from './Stone'
+import { Actions, Dialog, Field, IconButton, Menu, Numeric, Slider } from './controls'
+import { Drawing, IndexRing, outlineRadius, Preview, Stone, useBounds, useOrbit, xy } from './Stone'
 import type { Workspace } from './workspace'
+
+function EdgeMark({ a, b, point }: { a: number[]; b: number[]; point: number[] }) {
+  const theta = Math.atan2(b[1] - a[1], b[0] - a[0])
+  return (
+    <g className="edge-mark" pointerEvents="none">
+      <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+      <circle cx={point[0]} cy={point[1]} r={17} />
+      {[a, b].map(([x, y], i) => {
+        const sign = i === 0 ? -1 : 1
+        return (
+          <text key={i} x={x + sign * 35 * Math.cos(theta)} y={y + sign * 35 * Math.sin(theta)}>
+            {i === 0 ? 'A' : 'B'}
+          </text>
+        )
+      })}
+    </g>
+  )
+}
 
 function Triad({ view, reset }: { view: View; reset: () => void }) {
   const { right, up, eye } = axes(view)
@@ -137,6 +157,22 @@ function ViewControls({ ws, close }: { ws: Workspace; close: () => void }) {
         <label>
           <input
             type="checkbox"
+            checked={ws.showRing}
+            onChange={() => ws.setShowRing(!ws.showRing)}
+          />{' '}
+          Face-on index ring in solid and wireframe views
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={ws.showInset}
+            onChange={() => ws.setShowInset(!ws.showInset)}
+          />{' '}
+          Render inset in solid and wireframe views
+        </label>
+        <label>
+          <input
+            type="checkbox"
             checked={ws.showDiagrams}
             onChange={() => ws.setShowDiagrams(!ws.showDiagrams)}
           />{' '}
@@ -166,6 +202,7 @@ export function Viewport({ ws }: { ws: Workspace }) {
   } = ws
   const [edge, setEdge] = useState<[Vec, Vec] | null>(null)
   const [fraction, setFraction] = useState(50)
+  const [frontOnly, setFrontOnly] = useState(true)
   const [viewSettings, toggleViewSettings] = useState(false)
   const [ref, { width, height }] = useBounds<HTMLDivElement>()
   const { moving, events } = useOrbit(
@@ -182,15 +219,29 @@ export function Viewport({ ws }: { ws: Workspace }) {
   )
   const frame = useMemo(() => camera(live, view), [live, view])
   const [dx, dy] = screenSize(live, frame)
-  const size =
-    Math.max(
-      10,
-      Math.min(
-        (width * (width > 550 ? 0.73 : 0.85)) / dx,
-        (height - (height > 450 ? 156 : Math.min(height * 0.31, 130))) / dy,
-      ),
-    ) * view.zoom
   const mode = picking ? 'Wireframe' : style
+  const faceOn = Math.abs(frame.eye[2]) > 1 - 1e-7
+  const ring = faceOn && ws.showRing && mode !== 'Render' && !picking
+  const radius = ring ? outlineRadius(live, frame) : 0
+  const extent = (radius + 150) / 500
+  const size = ring
+    ? Math.max(10, Math.min(width * 0.95, height - Math.min(height * 0.32, 135)) / extent) *
+      view.zoom
+    : Math.max(
+        10,
+        Math.min(
+          (width * (width > 550 ? 0.73 : 0.85)) / dx,
+          (height - (height > 450 ? 156 : Math.min(height * 0.31, 130))) / dy,
+        ),
+      ) * view.zoom
+  const edgePoint = edge ? lerp(...edge, fraction / 100) : null
+  const edgeLength = edge ? dist(...edge) * visible.scale : 0
+  const edgeAngle =
+    edgePoint && cut.locks.length === 1
+      ? meetAngle(cut.locks[0], edgePoint, result.primary, visible.gear, cut.side, cut.angle)
+      : result.angle
+  const normal = direction(result.primary, visible.gear, edgeAngle ?? result.angle, cut.side)
+  const alreadyLocked = !!edgePoint && cut.locks.some((p) => dist(p, edgePoint) < 1e-8)
   const selected = cut.dirty && !result.error ? result.tier.id : cut.id
   const name =
     Object.keys(orientations).find((k) => {
@@ -200,7 +251,7 @@ export function Viewport({ ws }: { ws: Workspace }) {
   const zoom = (by: number) => setView((old) => ({ ...old, zoom: clamp(old.zoom * by, 0.4, 5) }))
   const reset = () => {
     setSpin(false)
-    setView(studioView)
+    setView(mode === 'Render' ? studioView : cut.side === 'Crown' ? crownView : pavilionView)
   }
   const pickMeet = (point: Vec) => {
     if (cut.locks.some((p) => dist(p, point) < 1e-8)) {
@@ -274,6 +325,7 @@ export function Viewport({ ws }: { ws: Workspace }) {
                 if (f.tier !== ROUGH) ws.select(f.tier, f)
               }}
               picking={picking}
+              frontOnly={frontOnly}
               onMeet={pickMeet}
               onEdge={(a, b) => {
                 setEdge([a, b])
@@ -282,17 +334,30 @@ export function Viewport({ ws }: { ws: Workspace }) {
               meets={cut.locks}
               plane={
                 picking || (cut.dirty && mode !== 'Render')
-                  ? { normal: result.normal, offset: result.offset }
+                  ? { normal, offset: edgePoint ? dot(edgePoint, normal) : result.offset }
                   : undefined
               }
               marker={
-                edge
-                  ? lerp(...edge, fraction / 100)
-                  : !cut.locks.length && cut.dirty
-                    ? result.at?.point
-                    : undefined
+                edgePoint ??
+                (!cut.locks.length && (picking || cut.dirty) ? result.at?.point : undefined)
               }
-            />
+            >
+              {edge && edgePoint && (
+                <EdgeMark
+                  a={xy(edge[0], frame)}
+                  b={xy(edge[1], frame)}
+                  point={xy(edgePoint, frame)}
+                />
+              )}
+              {ring && (
+                <IndexRing
+                  gear={visible.gear}
+                  frame={frame}
+                  radius={radius}
+                  indices={result.angle > 0 ? result.indices : []}
+                />
+              )}
+            </Stone>
           )}
         </div>
         <div className="view-top">
@@ -350,15 +415,32 @@ export function Viewport({ ws }: { ws: Workspace }) {
             </IconButton>
           </div>
         </div>
-        {picking && (
+        {picking && !edge && (
           <div className="pick-tip">
             Pick a vertex or an edge
+            <button
+              className="btn pick-depth"
+              aria-pressed={frontOnly}
+              onClick={() => setFrontOnly(!frontOnly)}
+              title="Toggle back-face targets"
+            >
+              {frontOnly ? 'Front only' : 'All sides'}
+            </button>
             <IconButton title="Cancel picking" onClick={() => setPicking(false)}>
               <X />
             </IconButton>
           </div>
         )}
-        <Triad view={view} reset={reset} />
+        {ws.showInset && mode !== 'Render' && !picking ? (
+          <div className="render-inset" role="region" aria-label="Render inset">
+            <Preview scene={{ ...scene, view: studioView }} small={260} />
+            <IconButton title="Hide render inset" onClick={() => ws.setShowInset(false)}>
+              <X />
+            </IconButton>
+          </div>
+        ) : (
+          <Triad view={view} reset={reset} />
+        )}
         <div className="view-bottom floating">
           <IconButton title="Zoom out" onClick={() => zoom(1 / 1.15)}>
             <Minus />
@@ -401,11 +483,13 @@ export function Viewport({ ws }: { ws: Workspace }) {
           <Dialog
             title="Meet on edge"
             onClose={() => setEdge(null)}
-            className="edge-dialog"
+            movable
+            className={'edge-dialog ' + (xy(lerp(...edge, 0.5), frame)[1] > 500 ? 'edge-top' : '')}
             footer={
               <Actions
                 label="Lock meet"
                 cancel={() => setEdge(null)}
+                disabled={alreadyLocked}
                 apply={() => pickMeet(lerp(...edge, fraction / 100))}
               />
             }
@@ -426,6 +510,36 @@ export function Viewport({ ws }: { ws: Workspace }) {
                 </button>
               ))}
             </div>
+            <div className="two-fields edge-distances">
+              <Field label="From A">
+                <Numeric
+                  label="From A"
+                  unit="mm"
+                  value={(edgeLength * fraction) / 100}
+                  min={0}
+                  max={edgeLength}
+                  step={0.001}
+                  digits={4}
+                  onChange={(d) => setFraction((100 * d) / edgeLength)}
+                />
+              </Field>
+              <Field label="From B">
+                <Numeric
+                  label="From B"
+                  unit="mm"
+                  value={edgeLength * (1 - fraction / 100)}
+                  min={0}
+                  max={edgeLength}
+                  step={0.001}
+                  digits={4}
+                  onChange={(d) => setFraction(100 * (1 - d / edgeLength))}
+                />
+              </Field>
+            </div>
+            {alreadyLocked && <p className="warning">This point is already locked.</p>}
+            {edgeAngle === null && (
+              <p className="warning">This pair requires a different side or index.</p>
+            )}
           </Dialog>
         )}
       </div>

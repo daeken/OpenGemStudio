@@ -9,8 +9,9 @@ import {
   type ReactNode,
 } from 'react'
 import { camera, frontFace, localVector, project, screenSize, type Frame } from '../core/camera'
-import { add, basis, clamp, dot, mul, type Vec } from '../core/math'
+import { add, approx, basis, clamp, dot, mul, type Vec } from '../core/math'
 import { direction } from '../core/gear'
+import { diagramLabels } from '../core/annotations'
 import { edges, ROUGH } from '../core/mesh'
 import type { Scene } from '../core/render'
 import type { Face, Mesh, Style, View } from '../core/types'
@@ -123,6 +124,64 @@ export function solidShade(f: Face, frame: Frame, selected = false) {
   return selected ? 'hsl(166 50% ' + l + '%)' : 'hsl(206 19% ' + l + '%)'
 }
 
+/** A rectangle's corners can extend past the diameter of a round cut.
+ * Circumscribe the actual outline before placing the gear ticks. */
+export function outlineRadius(mesh: Mesh, frame: Frame) {
+  return Math.max(
+    ...mesh.vertices.map((v) => {
+      const [x, y] = project(v, frame)
+      return Math.hypot(x, y) * 1000
+    }),
+  )
+}
+export function IndexRing({
+  gear,
+  frame,
+  radius,
+  indices = [],
+}: {
+  gear: number
+  frame: Frame
+  radius: number
+  indices?: number[]
+}) {
+  const interval =
+    [16, 12, 10, 8, 6, 5, 4].find((n) => gear % n === 0 && n >= Math.min(8, gear)) ?? 0
+  const step = interval ? gear / interval : Math.ceil(gear / 12)
+  const at = (index: number, r: number) => {
+    const [u, v] = localVector(direction(index, gear, 90, 'Pavilion'), frame)
+    return [500 + r * u, 500 - r * v]
+  }
+  const tick = (i: number, major: boolean, active: boolean) => {
+    const a = at(i, radius + 19),
+      b = at(i, radius + (major || active ? 57 : 36))
+    const label = at(i, radius + 102)
+    return (
+      <g key={i} className={active ? 'marked' : major ? 'major' : ''}>
+        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
+        {active && <circle cx={a[0]} cy={a[1]} r="6.8" />}
+        {major && (
+          <text x={label[0]} y={label[1]}>
+            {i || gear}
+          </text>
+        )}
+      </g>
+    )
+  }
+  return (
+    <g className="graduations">
+      {Array.from({ length: gear }, (_, i) =>
+        tick(
+          i,
+          i % step === 0 && gear - i >= step * 0.6,
+          indices.some((v) => approx(i, v)),
+        ),
+      )}
+      {indices.filter((i) => !approx(i, Math.round(i))).map((i) => tick(i, false, true))}
+    </g>
+  )
+}
+
 export function Drawing({
   mesh,
   view,
@@ -141,9 +200,9 @@ export function Drawing({
   print?: boolean
 }) {
   const frame = useMemo(() => camera(mesh, view), [mesh, view])
-  const border = ring ? 128 : 16
+  const radius = ring ? outlineRadius(mesh, frame) : 0
+  const border = ring ? Math.max(128, radius + 154 - 500) : 16
   const visible = mesh.faces.filter((f) => frontFace(f, frame))
-  const labelOnce = new Set<string>()
   return (
     <svg
       className={'drawing' + (print ? ' for-print' : '')}
@@ -152,29 +211,7 @@ export function Drawing({
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {ring > 0 && (
-        <g className="graduations">
-          {Array.from({ length: ring }, (_, i) => {
-            const [u, v] = localVector(direction(i, ring, 90, 'Pavilion'), frame)
-            const n = ring % 16 === 0 ? 16 : ring % 12 === 0 ? 12 : ring % 8 === 0 ? 8 : 4
-            const major = (i * n) % ring === 0
-            const at = (r: number) => [500 + r * u, 500 - r * v]
-            const start = at(497),
-              end = at(major ? 539 : 514),
-              label = at(584)
-            return (
-              <g key={i}>
-                <line x1={start[0]} y1={start[1]} x2={end[0]} y2={end[1]} />
-                {major && (
-                  <text x={label[0]} y={label[1]}>
-                    {i || ring}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-        </g>
-      )}
+      {ring > 0 && <IndexRing gear={ring} frame={frame} radius={radius} />}
       {visible.map((face, i) => (
         <polygon
           key={i}
@@ -183,18 +220,26 @@ export function Drawing({
         />
       ))}
       {labels &&
-        visible.map((f) => {
-          if (labelOnce.has(f.tier) || !labels.has(f.tier)) return null
-          labelOnce.add(f.tier)
-          const coords = f.points.map((v) => xy(v, frame))
-          const x = coords.reduce((a, p) => a + p[0], 0) / coords.length
-          const y = coords.reduce((a, p) => a + p[1], 0) / coords.length
-          return (
-            <text key={f.tier} x={x} y={y}>
-              {labels.get(f.tier)}
+        diagramLabels(mesh.faces, frame, labels, radius).map(({ x, y, tier, text, leader }) => (
+          <g key={tier} className="tier-reference">
+            {leader && (
+              <>
+                <line
+                  x1={x}
+                  y1={y + 33}
+                  x2={leader[0]}
+                  y2={leader[1]}
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <circle cx={leader[0]} cy={leader[1]} r="8" fill="currentColor" />
+              </>
+            )}
+            <text x={x} y={y}>
+              {text}
             </text>
-          )
-        })}
+          </g>
+        ))}
       {mark !== undefined && <circle cx="500" cy="500" r={mark} />}
     </svg>
   )
@@ -212,6 +257,7 @@ export interface StoneProps {
   interactive?: boolean
   lines?: boolean
   picking?: boolean
+  frontOnly?: boolean
   onMeet?: (v: Vec) => void
   onEdge?: (a: Vec, b: Vec) => void
   meets?: Vec[]
@@ -233,6 +279,7 @@ export function Stone({
   interactive = false,
   lines = true,
   picking,
+  frontOnly = false,
   onMeet,
   onEdge,
   meets,
@@ -254,6 +301,17 @@ export function Stone({
       })),
     [mesh, frame],
   )
+  const targets = useMemo(() => {
+    if (!picking) return null
+    const faces = frontOnly ? data.filter((f) => f.visible).map((f) => f.face) : mesh.faces
+    const vertices = Array.from(new Set(faces.flatMap((f) => f.points)))
+    // Paint nearer vertices last so coincident targets favor the visible side.
+    vertices.sort((a, b) => dot(a, frame.eye) - dot(b, frame.eye))
+    const lines = edges(mesh, faces)
+    const depth = ([a, b]: [Vec, Vec]) => dot(a, frame.eye) + dot(b, frame.eye)
+    lines.sort((a, b) => depth(a) - depth(b))
+    return { vertices, lines }
+  }, [picking, data, mesh, frame, frontOnly])
   const [hover, setHover] = useState<number>()
   const [dx, dy] = screenSize(mesh, frame)
   const style = { width: size, height: size, '--gem-w': dx, '--gem-h': dy } as CSSProperties
@@ -331,9 +389,9 @@ export function Stone({
             )
           })}
         {planePoly && <polygon className="cutting-plane" points={planePoly} />}
-        {picking && (
+        {targets && (
           <g className="targets">
-            {edges(mesh).map(([a, b], i) => {
+            {targets.lines.map(([a, b], i) => {
               const p = xy(a, frame),
                 q = xy(b, frame)
               return (
@@ -347,7 +405,7 @@ export function Stone({
                 />
               )
             })}
-            {mesh.vertices.map((v, i) => {
+            {targets.vertices.map((v, i) => {
               const [cx, cy] = xy(v, frame)
               return <circle key={i} cx={cx} cy={cy} r="8" onClick={() => onMeet?.(v)} />
             })}

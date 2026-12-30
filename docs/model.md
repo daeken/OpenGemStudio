@@ -46,4 +46,4 @@ An `.ogs` file is UTF-8 JSON with three top-level fields.
 
 The typed fields live in [types.ts](../src/core/types.ts) and the file reader in [project.ts](../src/core/project.ts). Tier indices are sorted in the half-open interval [0, gear). Offsets are measured from the original origin in geometry units. The reader checks numeric ranges, identifiers and whether the planes enclose a solid. Undo history, uncommitted edits, view orientation and local preferences are outside the project file.
 
-A project supports up to 512 tiers, 1,536 cutting planes and a 512-tooth gear. The input size limit is 2 MB. High face counts, large images or long animations can take substantial time on mobile devices.
+A project supports up to 512 tiers, 1,536 cutting planes and a 512-tooth gear. The input size limit is 8 MB. This allows even the maximum note lengths to round-trip with escaped or non-ASCII text. High face counts, large images or long animations can take substantial time on mobile devices.

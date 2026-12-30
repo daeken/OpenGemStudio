@@ -46,6 +46,33 @@ export function fresnel(n1: number, n2: number, cosI: number, cosT: number) {
   return (rs * rs + rp * rp) * 0.5
 }
 
+/** At any one face, its incident edges bound the entire convex polygon.
+ * These edge neighbors provide a much cheaper containment test than scanning
+ * every plane. If the shell is incomplete, keep the full interval test. */
+function neighbors(mesh: Mesh): number[][] | null {
+  const ids = new Map(mesh.vertices.map((v, i) => [v, i]))
+  const n = ids.size
+  const pending = new Map<number, number>()
+  const result = mesh.faces.map(() => [] as number[])
+  for (let i = 0; i < mesh.faces.length; i++) {
+    const vs = mesh.faces[i].points
+    for (let j = 0; j < vs.length; j++) {
+      const a = ids.get(vs[j]),
+        b = ids.get(vs[(j + 1) % vs.length])
+      if (a === undefined || b === undefined || a === b || pending.has(a * n + b)) return null
+      const opposite = b * n + a
+      const f = pending.get(opposite)
+      if (f === undefined) pending.set(a * n + b, i)
+      else {
+        result[f].push(i * 4)
+        result[i].push(f * 4)
+        pending.delete(opposite)
+      }
+    }
+  }
+  return pending.size === 0 ? result : null
+}
+
 /** Convex polyhedra admit a simple interval test. The entry is at the
  * nearest visible plane, then each internal segment ends at the first
  * positive plane intersection. All ray coordinates are in camera space.
@@ -82,7 +109,11 @@ export class Tracer {
     steps: 0,
   }
 
-  constructor(mesh: Mesh, view: View) {
+  private readonly adjacent: number[][] | null
+  private readonly hints = new Int32Array(65).fill(-1)
+
+  constructor(mesh: Mesh, view: View, coherent = true) {
+    this.adjacent = coherent && mesh.faces.length >= 20 ? neighbors(mesh) : null
     this.frame = camera(mesh, view)
     this.faces = mesh.faces.map(({ normal, offset, index, tier, frosted }) => ({
       normal,
@@ -99,6 +130,19 @@ export class Tracer {
     })
   }
 
+  /** Consecutive pixels often traverse the same facets. Accept the last
+   * ray's candidate only inside the open polygon. Edge hits and misses
+   * always use the ordered full search, so scan order cannot break ties. */
+  private inside(face: number, x: number, y: number, z: number) {
+    const data = this.data
+    const neighbors = this.adjacent![face / 4]
+    for (let i = 0; i < neighbors.length; i++) {
+      const k = neighbors[i]
+      if (x * data[k] + y * data[k + 1] + z * data[k + 2] >= data[k + 3] - 1e-9) return false
+    }
+    return true
+  }
+
   enter(u: number, v: number) {
     const x = u + this.frame.shift[0],
       y = v + this.frame.shift[1],
@@ -107,22 +151,36 @@ export class Tracer {
     let near = Infinity,
       far = -Infinity,
       face = -1
-    for (let j = 0; j < data.length; j += 4) {
-      const r = data[j] * x + data[j + 1] * y
-      const den = data[j + 2] - r * k
-      const d = data[j + 3] - r
+    const hint = this.hints[0]
+    if (this.adjacent && hint >= 0) {
+      const r = data[hint] * x + data[hint + 1] * y
+      const den = data[hint + 2] - r * k
       if (den > 1e-10) {
-        const z = d / den
-        if (z < near) {
+        const z = (data[hint + 3] - r) / den
+        if (this.inside(hint, x * (1 - k * z), y * (1 - k * z), z)) {
           near = z
-          face = j
+          face = hint
         }
-      } else if (den < -1e-10) {
-        far = Math.max(far, d / den)
-      } else if (d < 0) return false
-      if (near < far) return false
+      }
     }
+    if (face < 0)
+      for (let j = 0; j < data.length; j += 4) {
+        const r = data[j] * x + data[j + 1] * y
+        const den = data[j + 2] - r * k
+        const d = data[j + 3] - r
+        if (den > 1e-10) {
+          const z = d / den
+          if (z < near) {
+            near = z
+            face = j
+          }
+        } else if (den < -1e-10) {
+          far = Math.max(far, d / den)
+        } else if (d < 0) return false
+        if (near < far) return false
+      }
     if (face < 0 || near - far < 1e-10) return false
+    this.hints[0] = face
     const h = this.hit
     h.x = x * (1 - k * near)
     h.y = y * (1 - k * near)
@@ -169,17 +227,32 @@ export class Tracer {
       let distance = Infinity,
         next = -1,
         cosI = 0
-      for (let j = 0; j < data.length; j += 4) {
-        if (j === last) continue
-        const den = dx * data[j] + dy * data[j + 1] + dz * data[j + 2]
-        if (den <= 1e-10) continue
-        const d = data[j + 3] - x * data[j] - y * data[j + 1] - z * data[j + 2]
-        if (d < -1e-8 || d >= distance * den) continue
-        distance = Math.max(0, d) / den
-        next = j
-        cosI = den
+      const hint = this.hints[step + 1]
+      if (this.adjacent && hint >= 0 && hint !== last) {
+        const den = dx * data[hint] + dy * data[hint + 1] + dz * data[hint + 2]
+        if (den > 1e-10) {
+          const d =
+            (data[hint + 3] - x * data[hint] - y * data[hint + 1] - z * data[hint + 2]) / den
+          if (d > 1e-9 && this.inside(hint, x + dx * d, y + dy * d, z + dz * d)) {
+            distance = d
+            next = hint
+            cosI = den
+          }
+        }
       }
+      if (next < 0)
+        for (let j = 0; j < data.length; j += 4) {
+          if (j === last) continue
+          const den = dx * data[j] + dy * data[j + 1] + dz * data[j + 2]
+          if (den <= 1e-10) continue
+          const d = data[j + 3] - x * data[j] - y * data[j + 1] - z * data[j + 2]
+          if (d < -1e-8 || d >= distance * den) continue
+          distance = Math.max(0, d) / den
+          next = j
+          cosI = den
+        }
       if (next < 0) break
+      this.hints[step + 1] = next
       x += dx * distance
       y += dy * distance
       z += dz * distance

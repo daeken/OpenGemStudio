@@ -360,7 +360,11 @@ export function GearDialog({ ws }: ToolProps) {
   const [round, setRound] = useState(false)
   const [remember, setRemember] = useState(false)
   const count = fractionalCount(ws.design, gear)
+  const previewCount = ws.cut.dirty
+    ? fractionalCount({ ...ws.design, tiers: [ws.result.tier] }, gear)
+    : 0
   const next = useMemo(() => remap(ws.design, gear, round), [ws.design, gear, round])
+  const possible = useMemo(() => !!build(next), [next])
   return (
     <Dialog
       title="Index gear"
@@ -369,9 +373,9 @@ export function GearDialog({ ws }: ToolProps) {
       footer={
         <Actions
           cancel={ws.close}
-          disabled={!build(next)}
+          disabled={!possible}
           apply={() => {
-            if (gear !== ws.design.gear && !ws.change(next)) return
+            if (!ws.changeGear(next, round)) return
             if (remember) ws.setPrefs({ ...ws.prefs, gear })
             ws.close()
           }}
@@ -400,11 +404,23 @@ export function GearDialog({ ws }: ToolProps) {
             ))}
           </div>
         </Field>
-        {count ? (
+        {ws.cut.dirty && <p>The active cut will stay in preview after this change.</p>}
+        {count || previewCount ? (
           <>
             <p className="warning">
-              {count} facet {count === 1 ? 'position needs' : 'positions need'} a fractional index
-              on this gear. Rounding changes the shape and can break meets.
+              {count > 0 && (
+                <>
+                  The design has {count} {count === 1 ? 'position' : 'positions'} with a fractional
+                  index.{' '}
+                </>
+              )}
+              {previewCount > 0 && (
+                <>
+                  The preview has {previewCount} {previewCount === 1 ? 'position' : 'positions'}{' '}
+                  with a fractional index.{' '}
+                </>
+              )}
+              Rounding changes the shape and can break meets.
             </p>
             <label>
               <input type="checkbox" checked={round} onChange={() => setRound(!round)} />

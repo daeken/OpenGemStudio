@@ -13,7 +13,7 @@ Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray 
 3. Open **Tools → Cutting assistant** to replay the sequence from a block of rough, one facet or tier at a time.
 4. Use **File → Save project** to download a portable `.ogs` file. Drop it on the studio or use **File → Open project** to continue.
 
-For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. The in-app **Studio guide** covers the first cut, meetpoints and shortcuts. On a phone, pinch to zoom the main view. Use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
+For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. Open **Help → Studio guide → Cut a round** for a seven-tier exercise that builds a brilliant from a blank cube. In Solid mode, double-click the view for the active side’s gear positions. Enable **View → Render inset** to watch the optics change as you work. On a phone, pinch to zoom the main view. Use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
 
 ### Work offline
 

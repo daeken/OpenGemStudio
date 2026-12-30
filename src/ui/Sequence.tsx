@@ -239,7 +239,7 @@ export function Sequence({ ws }: { ws: Workspace }) {
                       >
                         <GripVertical className="grip" />
                         <strong>
-                          {row.label}
+                          <span title={row.label}>{row.label}</span>
                           {t.hidden ? (
                             <EyeOff />
                           ) : t.frosted.length ? (

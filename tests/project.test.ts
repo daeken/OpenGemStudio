@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
-import { commitCut, cutSetup, solve, uncut } from '../src/core/cut'
+import { commitCut, cutSetup, remapDraft, solve, uncut } from '../src/core/cut'
 import { blank, examples } from '../src/core/designs'
 import { exportMesh } from '../src/core/export'
 import { build } from '../src/core/mesh'
+import { remap } from '../src/core/gear'
 import { parseDesign, serialize, deserialize } from '../src/core/project'
 
 it.each(examples.map((d) => [d.title, d] as const))('round-trips %s', (_, d) => {
@@ -48,4 +49,39 @@ it('exports millimeter meshes in three interchange formats', () => {
   expect(obj).toContain('v 4 4 4')
   expect(exportMesh(m, 8, 'stl').match(/facet normal/g)).toHaveLength(12)
   expect(exportMesh(m, 8, 'dxf').match(/3DFACE/g)).toHaveLength(12)
+})
+it('preserves the primary locked plane and typed index order across gear changes', () => {
+  const d = examples[0]
+  const next = remap(d, 101)
+  const primary = {
+    ...cutSetup(d),
+    manual: true,
+    input: '84 96 12 24 36 48 60 72',
+    angle: 40,
+    dirty: true,
+  }
+  const original = solve(d, primary, build(d)!)
+  const cut = { ...primary, locks: [original.next!.point] }
+  const mapped = remapDraft(cut, 96, next.gear, false)
+  const before = solve(d, cut, build(d)!)
+  const after = solve(next, mapped, build(next)!)
+  expect(after.primary / next.gear).toBeCloseTo(84 / 96, 10)
+  expect(after.offset).toBeCloseTo(before.offset, 10)
+  expect(mapped.locks).toEqual(cut.locks)
+  expect(mapped.dirty).toBe(true)
+  expect(after.error).toBe(before.error)
+  expect(after.mesh!.volume).toBeCloseTo(before.mesh!.volume, 9)
+})
+it('round-trips large valid notes even with multi-byte text and control characters', () => {
+  const base = blank()
+  const tiers = Array.from({ length: 220 }, (_, i) => ({
+    ...examples[0].tiers[6],
+    hidden: true,
+    id: 'T' + i,
+    note: '雲\u0001'.repeat(1000),
+  }))
+  const d = { ...base, tiers, notes: '💎'.repeat(6000) }
+  const file = serialize(d)
+  expect(new TextEncoder().encode(file).byteLength).toBeGreaterThan(2_000_000)
+  expect(deserialize(file)).toEqual(d)
 })

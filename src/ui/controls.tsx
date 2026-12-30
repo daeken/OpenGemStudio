@@ -22,6 +22,7 @@ interface NumericProps {
   disabled?: boolean
   className?: string
   integer?: boolean
+  wheel?: boolean
 }
 
 /** Hold transient text ("", "-", "4.") locally instead of corrupting
@@ -134,9 +135,26 @@ export function Range({
   onChange,
   disabled,
   className,
+  wheel = false,
 }: NumericProps) {
+  const track = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const el = track.current
+    if (!wheel || !el || disabled) return
+    const adjust = (event: WheelEvent) => {
+      if (!event.deltaY || event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      const amount = Math.sign(event.deltaY) * step * (event.shiftKey ? 10 : 1)
+      const target = clamp(clean(value - amount, 9), min, max)
+      if (target !== value) onChange(target)
+    }
+    el.addEventListener('wheel', adjust, { passive: false })
+    return () => el.removeEventListener('wheel', adjust)
+  }, [wheel, disabled, value, step, min, max, onChange])
   return (
     <input
+      ref={track}
+      title={wheel ? 'Scroll to adjust. Hold Shift for larger steps.' : undefined}
       className={'range ' + (className || '')}
       type="range"
       min={min}
@@ -414,6 +432,7 @@ export function Dialog({
   onClose,
   footer,
   className = '',
+  movable = false,
 }: {
   title: string
   icon?: ReactNode
@@ -421,8 +440,29 @@ export function Dialog({
   onClose: () => void
   footer?: ReactNode
   className?: string
+  movable?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const drag = useRef<{ x: number; y: number; id: number } | null>(null)
+  const reposition = (x: number, y: number) => {
+    const element = ref.current
+    if (!element) return
+    element.style.margin = '0'
+    element.style.inset =
+      clamp(y, 6, innerHeight - element.offsetHeight - 6) +
+      'px auto auto ' +
+      clamp(x, 6, innerWidth - element.offsetWidth - 6) +
+      'px'
+  }
+  useEffect(() => {
+    if (!movable) return
+    const constrain = () => {
+      const box = ref.current?.getBoundingClientRect()
+      if (box && ref.current?.style.inset) reposition(box.left, box.top)
+    }
+    window.addEventListener('resize', constrain)
+    return () => window.removeEventListener('resize', constrain)
+  }, [movable])
   const id = useId()
   useEffect(() => {
     const el = ref.current!
@@ -451,7 +491,28 @@ export function Dialog({
         }
       }}
     >
-      <div className="dialog-header">
+      <div
+        className={'dialog-header' + (movable ? ' draggable' : '')}
+        onPointerDown={(e) => {
+          if (
+            !movable ||
+            !e.isPrimary ||
+            e.button !== 0 ||
+            (e.target as HTMLElement).closest('button')
+          )
+            return
+          const box = ref.current!.getBoundingClientRect()
+          drag.current = { x: e.clientX - box.left, y: e.clientY - box.top, id: e.pointerId }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current
+          if (start?.id === e.pointerId) reposition(e.clientX - start.x, e.clientY - start.y)
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null
+        }}
+      >
         <h2 id={id}>
           {icon}
           {title}

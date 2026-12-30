@@ -4,7 +4,6 @@ import {
   basis,
   centroid,
   cross,
-  dist,
   dot,
   EPS,
   length,
@@ -20,6 +19,7 @@ export const ROUGH = '$rough'
 
 function block(size: Vec): Face[] {
   const faces: Face[] = []
+  const corners: Vec[] = []
   for (let axis = 0; axis < 3; axis++)
     for (const sign of [-1, 1]) {
       const n: Vec = [0, 0, 0]
@@ -32,20 +32,21 @@ function block(size: Vec): Face[] {
         [1, -1],
         [1, 1],
         [-1, 1],
-      ].map(([a, b]) => add(mul(n, offset), add(mul(half(u), a), mul(half(v), b))))
+      ].map(([a, b]) => share(corners, add(mul(n, offset), add(mul(half(u), a), mul(half(v), b)))))
       faces.push({ normal: n, offset, points, tier: ROUGH, index: faces.length, frosted: false })
     }
   return faces
 }
 
-function appendUnique(points: Vec[], p: Vec) {
-  if (
-    !points.some(
-      (q) =>
-        Math.abs(q[0] - p[0]) < EPS && Math.abs(q[1] - p[1]) < EPS && Math.abs(q[2] - p[2]) < EPS,
-    )
-  )
-    points.push(p)
+// Neighboring faces hold the very same point object for each vertex.
+// Canonicalize the small new cap rather than repeatedly scanning the whole mesh.
+function share(points: Vec[], p: Vec): Vec {
+  for (const q of points) {
+    if (Math.abs(q[0] - p[0]) < EPS && Math.abs(q[1] - p[1]) < EPS && Math.abs(q[2] - p[2]) < EPS)
+      return q
+  }
+  points.push(p)
+  return p
 }
 
 /** Clip a closed convex shell against n·p <= d. Keep the winding of old faces and
@@ -57,6 +58,24 @@ export function clip(faces: Face[], plane: Plane): Face[] {
   let removed = false
   for (const face of faces) {
     const old = face.points
+    // Most faces lie entirely in the kept region. Reuse them without allocating
+    // another polygon and only interpolate when the plane crosses an edge.
+    let outside = false,
+      inside = false,
+      boundary = false
+    for (const v of old) {
+      const delta = dot(v, normal) - offset
+      if (delta > EPS) outside = true
+      else if (delta < -EPS) inside = true
+      else boundary = true
+    }
+    if (boundary) for (const v of old) if (Math.abs(dot(v, normal) - offset) <= EPS) share(cap, v)
+    if (!outside) {
+      next.push(face)
+      continue
+    }
+    removed = true
+    if (!inside) continue
     const clipped: Vec[] = []
     let a = old[old.length - 1]
     let da = dot(a, normal) - offset
@@ -66,16 +85,14 @@ export function clip(faces: Face[], plane: Plane): Face[] {
       // create zero-length edges where several facets meet.
       if ((da > EPS && db < -EPS) || (da < -EPS && db > EPS)) {
         const p = lerp(a, b, da / (da - db))
-        clipped.push(p)
-        appendUnique(cap, p)
+        const vertex = share(cap, p)
+        if (vertex !== clipped[clipped.length - 1]) clipped.push(vertex)
       }
-      if (db <= EPS) {
-        clipped.push(b)
-        if (Math.abs(db) <= EPS) appendUnique(cap, b)
-      } else removed = true
+      if (db <= EPS && b !== clipped[clipped.length - 1]) clipped.push(b)
       a = b
       da = db
     }
+    if (clipped[0] === clipped[clipped.length - 1]) clipped.pop()
     if (clipped.length >= 3) next.push({ ...face, points: clipped })
   }
   if (!removed) return faces
@@ -104,15 +121,15 @@ export function* triangles(face: Face): Generator<[Vec, Vec, Vec]> {
     yield [face.points[0], face.points[i], face.points[i + 1]]
 }
 
-export function measure(faces: Face[]): Mesh | null {
+function measure(faces: Face[]): Mesh | null {
   if (faces.length < 4) return null
-  const vertices: Vec[] = []
+  const unique = new Set<Vec>()
   let volume = 0,
     area = 0
   let table: Vec = [0, 0, 0]
-  const bottom: Vec[] = [],
-    top: Vec[] = []
-  const girdlePoints: Vec[] = []
+  const bottom = new Set<Vec>(),
+    top = new Set<Vec>(),
+    girdlePoints = new Set<Vec>()
   for (const f of faces) {
     for (const [a, b, c] of triangles(f)) {
       const twiceArea = cross(sub(b, a), sub(c, a))
@@ -121,18 +138,20 @@ export function measure(faces: Face[]): Mesh | null {
     }
     const z = f.normal[2]
     if (approx(z, 1)) table = bounds(f.points).size
+    const section = z > EPS ? top : z < -EPS ? bottom : girdlePoints
     for (const p of f.points) {
-      appendUnique(vertices, p)
-      appendUnique(z > EPS ? top : z < -EPS ? bottom : girdlePoints, p)
+      unique.add(p)
+      section.add(p)
     }
   }
   if (!Number.isFinite(volume) || volume < 1e-11) return null
+  const vertices = Array.from(unique)
   const box = bounds(vertices)
-  const junction = (points: Vec[], fallback: number) => {
-    const edge = points.filter((p) => girdlePoints.some((q) => dist(p, q) < EPS))
+  const junction = (points: Set<Vec>, fallback: number) => {
+    const edge = Array.from(points).filter((p) => girdlePoints.has(p))
     return edge.length ? centroid(edge)[2] : fallback
   }
-  const seam = bottom.filter((p) => top.some((q) => dist(p, q) < EPS))
+  const seam = Array.from(bottom).filter((p) => top.has(p))
   const middle = seam.length ? centroid(seam)[2] : box.center[2]
   const pz = junction(bottom, middle)
   const cz = junction(top, middle)
@@ -179,16 +198,16 @@ export const widthRatios = (mesh: Mesh) => {
     'V/W³': mesh.volume / w ** 3,
   }
 }
-export function edges(mesh: Mesh) {
-  const marked = new Set<string>()
+export function edges(mesh: Mesh, faces = mesh.faces) {
+  const marked = new Set<number>()
+  const indices = new Map(mesh.vertices.map((p, i) => [p, i]))
   const list: [Vec, Vec][] = []
-  for (const f of mesh.faces)
+  for (const f of faces)
     f.points.forEach((p, i) => {
       const q = f.points[(i + 1) % f.points.length]
-      const key = [p, q]
-        .map((v) => v.map((x) => Math.round(x * 1e7)).join(','))
-        .sort()
-        .join(':')
+      const a = indices.get(p)!,
+        b = indices.get(q)!
+      const key = Math.min(a, b) * mesh.vertices.length + Math.max(a, b)
       if (!marked.has(key)) list.push([p, q])
       marked.add(key)
     })

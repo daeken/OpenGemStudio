@@ -103,3 +103,22 @@ describe('affine edits', () => {
     expect(after.vertices).toHaveLength(m.vertices.length)
   })
 })
+it('keeps shared vertex identities through dense cutting and re-clipping', () => {
+  const d = brilliant()
+  const dense = {
+    ...d,
+    gear: 160,
+    tiers: [d.tiers[0], d.tiers[1], d.tiers[3]].map((t) => ({
+      ...t,
+      indices: Array.from({ length: 160 }, (_, i) => i),
+    })),
+  }
+  const shape = build(dense)!
+  expect(shape.faces).toHaveLength(480)
+  const ids = new Set(shape.vertices)
+  expect(shape.faces.every((f) => f.points.every((p) => ids.has(p)))).toBe(true)
+  closed(shape)
+  const back = build({ ...dense, tiers: [...dense.tiers].reverse() })!
+  expect(shape.volume).toBeCloseTo(back.volume, 8)
+  expect(shape.sections[1]).toBeCloseTo(back.sections[1], 8)
+})

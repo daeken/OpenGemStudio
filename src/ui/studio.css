@@ -1247,6 +1247,7 @@ button[aria-pressed='true'].btn {
   display: none;
 }
 .center-pane {
+  container-type: inline-size;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -2322,5 +2323,97 @@ button[aria-pressed='true'].btn {
   }
   .mobile-cut-preview .stone[data-style='Solid'] .surface.outlined {
     stroke-width: 4;
+  }
+}
+.geometry .graduations {
+  pointer-events: none;
+  fill: none;
+  stroke: var(--sub);
+  stroke-width: 2.5;
+}
+.geometry .graduations .major {
+  stroke-width: 3.3;
+}
+.geometry .graduations text {
+  font: 500 34px var(--mono);
+  fill: var(--text);
+  stroke: none;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.geometry .graduations .marked,
+.geometry .graduations .marked circle {
+  stroke: var(--bright);
+  fill: var(--bright);
+  stroke-width: 4;
+}
+.geometry .graduations .marked text {
+  fill: var(--bright);
+  font-weight: 670;
+}
+.render-inset {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: clamp(115px, 20%, 212px);
+  padding: 6px;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--panel) 93%, transparent);
+  box-shadow: 0 6px 14px #0002;
+  border-radius: 12px;
+}
+.render-inset > .icon-button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 24px;
+  height: 24px;
+}
+.render-inset > .icon-button svg {
+  width: 14px;
+}
+@container (max-width:540px) {
+  .render-inset {
+    left: 8px;
+    bottom: 65px;
+    width: 94px;
+  }
+  .geometry .graduations text {
+    font-size: 42px;
+  }
+}
+.tier-details span,
+.tier-row strong > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pick-tip .pick-depth {
+  height: 27px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.edge-mark line,
+.edge-mark circle {
+  stroke: #ffdf72;
+  stroke-width: 5;
+  fill: none;
+}
+.edge-mark text {
+  font: 700 31px var(--mono);
+  fill: #ffdf72;
+  stroke: #141c26;
+  stroke-width: 10;
+  paint-order: stroke fill;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+@media (max-width: 430px) {
+  .pick-tip {
+    font-size: 12px;
+    gap: 4px;
+    padding-left: 8px;
   }
 }

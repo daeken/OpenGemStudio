@@ -1,14 +1,15 @@
-import { useMemo, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Grid2X2, RefreshCcw, ScanSearch } from 'lucide-react'
 import { crownView } from '../core/camera'
 import { lights } from '../core/designs'
 import { clamp, clean } from '../core/math'
-import { build } from '../core/mesh'
-import { tangentRatio } from '../core/transform'
+import { tangentVariant } from '../core/transform'
+import OptimizeWorker from '../workers/optimize.worker?worker&inline'
+import type { GridJob, Thumb, Trial } from '../workers/optimize.worker'
 import type { Lighting } from '../core/types'
 import { Actions, Dialog, Field, Numeric, Select } from './controls'
 import type { ToolProps } from './Projects'
-import { Preview, Stone } from './Stone'
+import { Preview } from './Stone'
 import { Plot, useSweep } from './Tilt'
 
 const sequence = (a: number, b: number, n: number) =>
@@ -51,6 +52,79 @@ function Bounds({
   )
 }
 
+function Thumbnail({ image }: { image?: ImageData | null }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    if (image) ref.current?.getContext('2d')?.putImageData(image, 0, 0)
+  }, [image])
+  if (!image) return <span aria-hidden="true">{image === null ? '—' : '…'}</span>
+  return (
+    <canvas
+      ref={ref}
+      width={image.width}
+      height={image.height}
+      className="ready"
+      aria-hidden="true"
+    />
+  )
+}
+
+function useThumbnails(job: GridJob) {
+  const [state, setState] = useState<{
+    job: GridJob
+    images: Record<number, ImageData | null>
+    error: string
+  }>()
+  useEffect(() => {
+    const workers: Worker[] = []
+    let active = true
+    const stop = () => {
+      active = false
+      workers.forEach((w) => w.terminate())
+    }
+    const fail = () => {
+      if (!active) return
+      stop()
+      setState({
+        job,
+        images: {},
+        error: 'Could not start the preview grid. The selected ratios can still be inspected.',
+      })
+    }
+    // Slider moves and refinements cancel the old grid before starting another.
+    // Render the center first, then expand in rings around it.
+    const timer = setTimeout(() => {
+      const half = (Math.sqrt(job.trials.length) - 1) / 2
+      const distance = (t: Trial) => Math.hypot(t.x - half, t.y - half)
+      const cells = [...job.trials].sort((a, b) => distance(a) - distance(b))
+      const n = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))
+      try {
+        for (let i = 0; i < n; i++) {
+          const worker = new OptimizeWorker()
+          workers.push(worker)
+          worker.onmessage = ({ data }: MessageEvent<Thumb>) => {
+            if (!active) return
+            setState((old) => ({
+              job,
+              images: { ...(old?.job === job ? old.images : {}), [data.id]: data.image },
+              error: '',
+            }))
+          }
+          worker.onerror = fail
+          worker.postMessage({ ...job, trials: cells.filter((_, j) => j % n === i) })
+        }
+      } catch {
+        fail()
+      }
+    }, 75)
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
+  }, [job])
+  return state?.job === job ? state : { images: {} as Record<number, ImageData | null>, error: '' }
+}
+
 export function OptimizerDialog({ ws }: ToolProps) {
   const { design: d, mesh } = ws
   const [pRange, setP] = useState<Interval>([85, 115])
@@ -65,34 +139,26 @@ export function OptimizerDialog({ ws }: ToolProps) {
   const c = useMemo(() => sequence(cRange[1], cRange[0], n), [cRange, n])
   const material = useMemo(() => ({ ...d.material, ri }), [d.material, ri])
   const render = useMemo(() => ({ ...d.render, lighting }), [d.render, lighting])
-  const models = useMemo(
-    () =>
-      c.map((cy, y) =>
-        p.map((px, x) => {
-          const next = tangentRatio(d, mesh, px / 100, cy / 100)
-          const shape = build(next)
-          return { x, y, px, cy, next, shape }
-        }),
-      ),
-    [p, c, mesh, d],
-  )
   const cells = useMemo(
-    () =>
-      models.flatMap((row) =>
-        row.map((m) => ({
-          ...m,
-          scene: m.shape ? { mesh: m.shape, render, material, view: crownView } : null,
-        })),
-      ),
-    [models, render, material],
+    () => c.flatMap((cy, y) => p.map((px, x) => ({ id: y * n + x, x, y, px, cy }))),
+    [c, p, n],
   )
+  const job = useMemo(
+    () => ({ design: { ...d, material, render }, mesh, trials: cells, width: Math.round(520 / n) }),
+    [d, material, render, mesh, cells, n],
+  )
+  const { images, error: gridError } = useThumbnails(job)
   const [x, y] = position
-  const cell = cells[y * n + x]
-  const fallback = useMemo(
-    () => ({ mesh, material, render, view: crownView }),
-    [mesh, material, render],
+  const current = cells[y * n + x]
+  const variant = useMemo(
+    () => tangentVariant(d, mesh, current.px / 100, current.cy / 100),
+    [current, d, mesh],
   )
-  const selected = cell.scene ?? cells.find((cell) => cell.scene)?.scene ?? fallback
+  const selected = useMemo(
+    () => ({ mesh: variant.mesh ?? mesh, render, material, view: crownView }),
+    [variant, mesh, render, material],
+  )
+  const cell = { ...current, next: variant.design, scene: variant.mesh ? selected : null }
   const { data, error } = useSweep(selected, 20, 'X', 42, 21)
   const center = (k = n) => setPos([Math.floor(k / 2), Math.floor(k / 2)])
   function refine() {
@@ -206,7 +272,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
                 return (
                   <button
                     key={i}
-                    disabled={!cell.scene}
+                    disabled={images[i] === null}
                     aria-pressed={x === cell.x && y === cell.y}
                     className={inRange ? 'in-range' : ''}
                     title={name}
@@ -215,16 +281,17 @@ export function OptimizerDialog({ ws }: ToolProps) {
                       if (e.detail === 0) setPos([cell.x, cell.y])
                     }}
                   >
-                    {cell.scene ? (
-                      <Stone scene={cell.scene} small={Math.round(520 / n)} lines={false} />
-                    ) : (
-                      <span>—</span>
-                    )}
+                    <Thumbnail image={images[i]} />
                   </button>
                 )
               })}
             </div>
           </div>
+          {gridError && (
+            <p role="status" className="warning">
+              {gridError}
+            </p>
+          )}
           <p>
             Ratios are percentages of the original slopes. Pick a stone or drag across a region to
             narrow the grid.
@@ -254,7 +321,12 @@ export function OptimizerDialog({ ws }: ToolProps) {
               </button>
             </div>
           </div>
-          <Plot data={data} range={20} caption="Tilt X · selected ratios" error={error} />
+          <Plot
+            data={data}
+            range={20}
+            caption="Tilt X · selected ratios"
+            error={!cell.scene ? 'These ratios remove the entire stone.' : error}
+          />
           <Bounds label="Pavilion" range={pRange} onChange={setP} />
           <Bounds label="Crown" range={cRange} onChange={setC} />
           <div className="two-fields">

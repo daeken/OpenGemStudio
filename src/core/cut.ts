@@ -2,6 +2,8 @@ import {
   direction,
   generateIndices,
   inferPattern,
+  indexInput,
+  uniqueIndices,
   normalize,
   parseIndices,
   tierLabel,
@@ -60,13 +62,33 @@ export function cutSetup(design: Design, tier?: Tier, carry?: Cut): Cut {
     depth,
     dirty: false,
     manual: tier ? !found : !!carry?.manual,
-    input: tier ? tier.indices.map((i) => i || gear).join(' ') : (carry?.input ?? ''),
+    input: tier ? indexInput(tier.indices, gear) : (carry?.input ?? ''),
     label: tier?.label ?? '',
     note: tier?.note ?? '',
     locks: [],
     preform: tier?.preform ?? false,
     frost: !!tier && tier.frosted.length === tier.indices.length,
   }
+}
+
+/** Carry the unfinished cut through a gear change. Nonuniform rounded
+ * positions may need a custom list even if the original was symmetric. */
+export function remapDraft(cut: Cut, from: number, to: number, round: boolean): Cut {
+  const ratio = to / from
+  const convert = (i: number) => normalize(round ? Math.round(i * ratio) : i * ratio, to)
+  const base = convert(cut.base)
+  const mirror = cut.mirror * ratio
+  if (!cut.manual && !cut.round && !round && cut.symmetry <= to) return { ...cut, base, mirror }
+  const old = cut.manual ? parseIndices(cut.input, from) : generateIndices(from, cut)
+  const fallback = { ...cut, base, mirror, symmetry: Math.min(to, cut.symmetry), round: false }
+  if (!old.length) return fallback
+  const positions = uniqueIndices(old.map(convert), to)
+  const first = cut.manual ? Number(cut.input.trim().split(/[\s,\-–/]+/)[0]) : cut.base + cut.mirror
+  const primary = convert(cut.round && !cut.manual ? Math.round(first) : first)
+  const pattern = inferPattern(positions, to)
+  if (!cut.manual && pattern && approx(normalize(pattern.base + pattern.mirror, to), primary))
+    return { ...fallback, ...pattern }
+  return { ...fallback, manual: true, input: indexInput(positions, to, primary) }
 }
 
 export function solve(design: Design, cut: Cut, base: Mesh) {
@@ -114,6 +136,8 @@ export function solve(design: Design, cut: Cut, base: Mesh) {
   let error = ''
   if (lockedAngle === null) error = 'Those meets require the other side or a different index.'
   else if (!indices.length) error = 'Enter valid indices between 0 and ' + gear + '.'
+  else if (indices.length > limits.gear)
+    error = 'A tier can contain at most ' + limits.gear + ' positions. Reduce symmetry or mirror.'
   else if (locks.some((p) => normals.some((n) => dot(n, p) > offset + EPS)))
     error = 'A second facet would cut through the meet. Change the index or symmetry.'
   else if (
