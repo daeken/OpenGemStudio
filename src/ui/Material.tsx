@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import { BookmarkPlus, Calculator, Gem, RefreshCcw, Rotate3D } from 'lucide-react'
+import { BookmarkPlus, Calculator, Gem, RefreshCcw, Rotate3D, Trash2 } from 'lucide-react'
 import { crownView, studioView } from '../core/camera'
-import { defaultRender, lights, materials } from '../core/designs'
+import { PanoramaEditor } from './Panorama'
+import { defaultRender, availableLights, materials } from '../core/designs'
+import { hslHex, readHsl, rgbHex } from '../core/color'
+import { hexToRgb, mul, type Vec } from '../core/math'
 import { carats, widthRatios } from '../core/mesh'
 import { criticalAngle } from '../core/optics'
 import { parseMaterial } from '../core/project'
 import type { Material, RenderOptions } from '../core/types'
-import { Actions, Dialog, Field, Numeric, Select, Slider, Toggle } from './controls'
+import { Actions, Dialog, Field, Numeric, Range, Select, Slider, Toggle } from './controls'
 import type { ToolProps } from './Projects'
 import { Drawing, Preview } from './Stone'
 
@@ -19,44 +22,122 @@ function getSaved(): Material[] {
   }
 }
 
+function ColorChannels({
+  mode,
+  color,
+  set,
+}: {
+  mode: 'RGB' | 'HSL'
+  color: string
+  set: (v: string) => void
+}) {
+  // Keep hue when saturation is zero, and avoid eight-bit quantization drift
+  // while dragging the other sliders.
+  const [last, setLast] = useState<{ hex: string; hsl: Vec }>()
+  const hsl = mode === 'HSL'
+  const values = hsl ? (last?.hex === color ? last.hsl : readHsl(color)) : mul(hexToRgb(color), 255)
+  const labels = hsl ? ['Hue', 'Saturation', 'Lightness'] : ['Red', 'Green', 'Blue']
+  return (
+    <div className="channel-list">
+      {labels.map((label, i) => {
+        const max = hsl ? (i === 0 ? 360 : 100) : 255
+        const move = (n: number) => {
+          const next: Vec = [...values]
+          next[i] = n
+          return next
+        }
+        const convert = hsl ? hslHex : rgbHex
+        const props = {
+          label,
+          min: 0,
+          max,
+          integer: true,
+          value: values[i],
+          step: 1,
+          onChange: (n: number) => {
+            const next = move(n)
+            const hex = convert(next)
+            if (hsl) setLast({ hex, hsl: next })
+            set(hex)
+          },
+        }
+        const ramp =
+          hsl && i === 0
+            ? '#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00'
+            : [0, max / 2, max].map((n) => convert(move(n))).join(',')
+        return (
+          <div
+            className="channel-row"
+            key={label}
+            style={{ '--color-bar': 'linear-gradient(90deg,' + ramp + ')' } as React.CSSProperties}
+          >
+            <span>{label}</span>
+            <Range {...props} />
+            <Numeric {...props} unit={hsl ? (i === 0 ? '°' : '%') : ''} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 export function ColorField({
   label,
   value,
   set,
+  channels = false,
 }: {
   label: string
   value: string
   set: (s: string) => void
+  channels?: boolean
 }) {
   const [text, setText] = useState<string | null>(null)
+  const [mode, setMode] = useState<'RGB' | 'HSL' | null>(null)
   return (
-    <div className="row color-field">
-      <span>{label}</span>
-      <div className="color-input">
-        <input
-          type="color"
-          aria-label={label}
-          value={value}
-          onChange={(e) => {
-            setText(null)
-            set(e.target.value)
-          }}
-        />
-        <input
-          aria-label={label + ' hex'}
-          autoComplete="off"
-          spellCheck={false}
-          value={text ?? value.toUpperCase()}
-          maxLength={7}
-          onBlur={() => setText(null)}
-          onFocus={(e) => e.currentTarget.select()}
-          onChange={(e) => {
-            setText(e.target.value)
-            const hex = e.target.value.replace('#', '')
-            if (/^[a-f\d]{6}$/i.test(hex)) set('#' + hex)
-          }}
-        />
+    <div>
+      <div className="row color-field">
+        <span>{label}</span>
+        {channels && (
+          <div className="channel-modes">
+            {(['HSL', 'RGB'] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                title={'Adjust ' + m + ' channels'}
+                onClick={() => setMode(mode === m ? null : m)}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="color-input">
+          <input
+            type="color"
+            aria-label={label}
+            value={value}
+            onChange={(e) => {
+              setText(null)
+              set(e.target.value)
+            }}
+          />
+          <input
+            aria-label={label + ' hex'}
+            autoComplete="off"
+            spellCheck={false}
+            value={text ?? value.toUpperCase()}
+            maxLength={7}
+            onBlur={() => setText(null)}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              setText(e.target.value)
+              const hex = e.target.value.replace('#', '')
+              if (/^[a-f\d]{6}$/i.test(hex)) set('#' + hex)
+            }}
+          />
+        </div>
       </div>
+      {mode && <ColorChannels mode={mode} color={value} set={set} />}
     </div>
   )
 }
@@ -69,6 +150,7 @@ export function MaterialDialog({ ws }: ToolProps) {
   const [tab, setTab] = useState('Material')
   const [top, setTop] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [loadingMap, setLoadingMap] = useState(false)
   const [name, setName] = useState('')
   const [report, setReport] = useState('')
   const presets = [...materials, ...saved]
@@ -77,7 +159,31 @@ export function MaterialDialog({ ws }: ToolProps) {
     [mesh, m, r, top],
   )
   const adjust = (patch: Partial<Material>) => setM({ ...m, ...patch })
-  const render = (patch: Partial<RenderOptions>) => setR({ ...r, ...patch })
+  const render = (patch: Partial<RenderOptions>) => setR((old) => ({ ...old, ...patch }))
+  const existing = presets.find((x) => x.name === m.name)
+  const currentLabel =
+    existing && (Object.keys(m) as (keyof Material)[]).some((k) => m[k] !== existing[k])
+      ? m.name + ' · edited'
+      : m.name
+  function removePreset() {
+    if (
+      !window.confirm(
+        'Remove “' +
+          m.name +
+          '” from this browser’s material presets? Project copies will keep their settings.',
+      )
+    )
+      return
+    const list = saved.filter((v) => v.name !== m.name)
+    try {
+      localStorage.setItem(savedKey, JSON.stringify(list))
+      setSaved(list)
+      setSaving(false)
+      setReport('Preset removed. The material is still available in this design.')
+    } catch {
+      setReport('Browser storage is unavailable.')
+    }
+  }
   function saveMaterial() {
     const label = name.trim()
     if (!label || materials.some((x) => x.name === label)) {
@@ -106,6 +212,7 @@ export function MaterialDialog({ ws }: ToolProps) {
         <>
           <button
             className="btn subtle push"
+            disabled={loadingMap}
             onClick={() => {
               setM(design.material)
               setR(design.render)
@@ -115,6 +222,7 @@ export function MaterialDialog({ ws }: ToolProps) {
             Revert
           </button>
           <Actions
+            disabled={loadingMap}
             apply={() => {
               if (ws.change({ ...design, material: m, render: r })) ws.close()
             }}
@@ -150,7 +258,12 @@ export function MaterialDialog({ ws }: ToolProps) {
         <div className="stack">
           <div className="segmented">
             {['Material', 'Lighting', 'Quality'].map((x) => (
-              <button key={x} onClick={() => setTab(x)} aria-pressed={tab === x}>
+              <button
+                key={x}
+                disabled={loadingMap}
+                onClick={() => setTab(x)}
+                aria-pressed={tab === x}
+              >
                 {x}
               </button>
             ))}
@@ -160,8 +273,8 @@ export function MaterialDialog({ ws }: ToolProps) {
               <div className="row material-presets">
                 <Select
                   label="Material preset"
-                  value={m.name}
-                  options={Array.from(new Set([...presets.map((x) => x.name), m.name]))}
+                  value={currentLabel}
+                  options={Array.from(new Set([...presets.map((x) => x.name), currentLabel]))}
                   onChange={(n) => {
                     setM(presets.find((x) => x.name === n) ?? m)
                     setReport('')
@@ -179,6 +292,16 @@ export function MaterialDialog({ ws }: ToolProps) {
                 >
                   <BookmarkPlus />
                 </button>
+                {saved.some((p) => p.name === m.name) && (
+                  <button
+                    aria-label="Remove material preset"
+                    title="Remove material preset"
+                    className="btn"
+                    onClick={removePreset}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
               </div>
               {saving && (
                 <div className="row">
@@ -190,12 +313,17 @@ export function MaterialDialog({ ws }: ToolProps) {
                     onChange={(e) => setName(e.target.value)}
                   />
                   <button className="btn" onClick={saveMaterial}>
-                    Save
+                    {saved.some((p) => p.name === name.trim()) ? 'Update' : 'Save'}
                   </button>
                 </div>
               )}
               {report && <p>{report}</p>}
-              <ColorField label="Stone color" value={m.color} set={(color) => adjust({ color })} />
+              <ColorField
+                channels
+                label="Stone color"
+                value={m.color}
+                set={(color) => adjust({ color })}
+              />
               <div className="two-fields">
                 <Field label="Refractive index">
                   <Numeric
@@ -251,7 +379,8 @@ export function MaterialDialog({ ws }: ToolProps) {
               <Field label="Lighting model">
                 <Select
                   label="Lighting model"
-                  options={lights}
+                  options={availableLights(r)}
+                  disabled={loadingMap}
                   value={r.lighting}
                   onChange={(x) => render({ lighting: x as RenderOptions['lighting'] })}
                 />
@@ -259,6 +388,8 @@ export function MaterialDialog({ ws }: ToolProps) {
               <p>
                 {
                   {
+                    Panorama:
+                      'The panorama surrounds the stone. The center of the image is behind the stone at 0°.',
                     Studio: 'Nearby light panels surround the stone, including below the girdle.',
                     Daylight: 'A broad sky gradient and a single sun above the horizon.',
                     Random: 'A repeatable pattern of irregular lights above the horizon.',
@@ -270,6 +401,12 @@ export function MaterialDialog({ ws }: ToolProps) {
                   }[r.lighting]
                 }
               </p>
+              <PanoramaEditor
+                options={r}
+                render={render}
+                busy={loadingMap}
+                setBusy={setLoadingMap}
+              />
               <ColorField
                 label="Background"
                 value={r.background}

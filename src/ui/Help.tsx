@@ -31,7 +31,8 @@ const sections = [
       </ol>
       <p>
         Adjusting a control previews your change. Apply changes to keep it, or press the reset arrow
-        to cancel. A hidden or fully cut-away tier appears dimmed.
+        to cancel. Select <b>Fine</b> for a narrow range that recenters after you drag. Scroll over
+        a slider to step up or down. A hidden or fully cut-away tier appears dimmed.
       </p>
     </>,
   ],
@@ -136,8 +137,10 @@ const sections = [
       </p>
       <p>
         <b>Jump</b> advances to the next surviving vertex. Use <b>Lock meet</b> there, or{' '}
-        <b>Add meet</b> to pick any vertex or a fraction of an edge. One point locks depth, two lock
-        angle as well. Change the index if a symmetric cut would remove the meet.
+        <b>Add meet</b> to pick a visible vertex or a point on an edge. Switch <b>Front only</b> to{' '}
+        <b>All sides</b> to reach the back. Drag the edge dialog by its title. Enter a percentage
+        from A to B or a distance from either end. One point locks depth, two lock angle as well.
+        Change the index if a symmetric cut would remove the meet.
       </p>
       <p>
         The primary plane follows the base index, plus the mirror offset if used. For a custom list,
@@ -149,9 +152,10 @@ const sections = [
     'Working in 3D',
     <>
       <p>
-        Drag to orbit, Shift-drag to roll and scroll or pinch to zoom. Double-click to reset the
-        render, or to look straight at the active cutting side in Solid and Wireframe modes. Select
-        a diagram to inspect it in Solid mode.
+        Drag to orbit, Shift-drag to roll and scroll or pinch to zoom toward a facet. When zoomed
+        in, choose <b>Pan view</b>, Alt-drag or move two fingers together to pan. <b>Fit to view</b>{' '}
+        recenters the stone. Double-click to reset the render, or to look straight at the active
+        cutting side in Solid and Wireframe modes. Select a diagram to inspect it in Solid mode.
       </p>
       <p>
         Face-on views show gear positions around the stone. The highlighted ticks track the current
@@ -159,8 +163,9 @@ const sections = [
         visible while you cut.
       </p>
       <p>
-        Pick a facet to select its tier. Single-facet polish, frost and delete tools appear below
-        the depth controls. The tier menu lets you move or hide a whole tier and mark preforms.
+        Pick a facet to select its tier. Its surface area and individual polish, frost and delete
+        tools appear beside the cut actions, or over the stone in expanded view. The tier menu lets
+        you move or hide a whole tier and mark preforms.
       </p>
       <p>
         Use <b>Cutting assistant</b> to replay the sequence from the original block. Moving tiers
@@ -174,13 +179,22 @@ const sections = [
     <>
       <p>
         Select the material name to adjust refractive index, dispersion, clarity, density and
-        lighting. <b>Studio</b> uses light panels around the gem. Use the window highlight or
-        analytical lighting to find leakage.
+        lighting. Choose <b>HSL</b> or <b>RGB</b> to adjust each color channel. Save a named preset
+        with the bookmark button. <b>Studio</b> uses light panels around the gem. Use the window
+        highlight or analytical lighting to find leakage.
+      </p>
+      <p>
+        In <b>Lighting</b>, choose <b>Load panorama</b> for a 2∶1 equirectangular JPEG, PNG or WebP.
+        Turn the environment with <b>Light rotation</b> and adjust exposure. A small copy stays in
+        the project even if you change lighting. Choose <b>Remove panorama</b> before sharing to
+        exclude it.
       </p>
       <p>
         <b>Light paths</b> follows a ray from the viewer. <b>Tilt performance</b> samples an
         orthographic view over a range of angles. <b>Manual optimizer</b> previews new combinations
-        of crown and pavilion slopes.
+        of crown and pavilion slopes. Drag across the grid to refine a region. The graph follows
+        your tilt settings. Drag it or use arrow keys to inspect the selected stone from different
+        angles.
       </p>
       <p>
         <b>Size and yield</b> scales the whole design using any dimension or weight. Estimates

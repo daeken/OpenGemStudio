@@ -1,6 +1,16 @@
-import { frontFace, project, type Frame } from './camera'
+import { frontFace, profileView, project, type Frame } from './camera'
 import { clamp, dot } from './math'
 import type { Face, Tier } from './types'
+
+/** A pear, for example, may group all the front girdle facets at one
+ * distance while the back has several distinct tiers. Keep the width axis
+ * horizontal and choose the profile that exposes the most settings. */
+export function sheetProfile(faces: Face[]) {
+  const girdle = faces.filter((f) => Math.abs(f.normal[2]) < 1e-8)
+  const count = (sign: number) =>
+    new Set(girdle.filter((f) => sign * f.normal[1] > 1e-8).map((f) => f.tier)).size
+  return count(1) > count(-1) ? { ...profileView, yaw: 180 } : profileView
+}
 
 // Short, unique diagram references for user-supplied long or repeated tier names.
 export function diagramCodes(tiers: Tier[]) {

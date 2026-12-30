@@ -212,6 +212,7 @@ export function Header({ ws }: { ws: Workspace }) {
       const key = e.key.toLowerCase()
       if (key === 'escape') {
         if (ws.picking) ws.setPicking(false)
+        else if (ws.facet) ws.setFacet(null)
         else if (ws.wide) ws.setWide(false)
         else if (ws.cut.dirty) ws.reset()
         else ws.setPanel(null)

@@ -166,6 +166,17 @@ test('exports a PNG, GIF and solid models', async ({ page }) => {
   const png = await download(page, 'Download PNG')
   expect(png.bytes.subarray(1, 4).toString()).toBe('PNG')
   expect(png.bytes.readUInt32BE(16)).toBe(240)
+  const alpha = await page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + src
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 240
+    const c = canvas.getContext('2d')!
+    c.drawImage(image, 0, 0)
+    return [c.getImageData(0, 0, 1, 1).data[3], c.getImageData(120, 120, 1, 1).data[3]]
+  }, png.bytes.toString('base64'))
+  expect(alpha).toEqual([0, 255])
   await menu(page, 'Export', 'Animation · GIF')
   await input(page, 'Frames', '6')
   await input(page, 'GIF resolution', '128')
@@ -173,6 +184,36 @@ test('exports a PNG, GIF and solid models', async ({ page }) => {
   expect(gif.bytes.subarray(0, 6).toString()).toMatch(/^GIF8[79]a$/)
   expect(gif.bytes.readUInt16LE(6)).toBe(128)
   expect(gif.bytes.at(-1)).toBe(59)
+  const animation = await page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = 'data:image/gif;base64,' + src
+    await image.decode()
+    if (typeof ImageDecoder === 'undefined' || !(await ImageDecoder.isTypeSupported('image/gif')))
+      return null
+    const decoder = new ImageDecoder({
+      type: 'image/gif',
+      data: Uint8Array.from(atob(src), (ch) => ch.charCodeAt(0)),
+    })
+    await decoder.tracks.ready
+    await decoder.completed
+    const count = decoder.tracks.selectedTrack!.frameCount
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const c = canvas.getContext('2d')!
+    const unique = new Set<string>()
+    for (let i = 0; i < count; i++) {
+      const { image: frame } = await decoder.decode({ frameIndex: i })
+      c.drawImage(frame, 0, 0)
+      frame.close()
+      unique.add(canvas.toDataURL())
+    }
+    decoder.close()
+    return { count, unique: unique.size }
+  }, gif.bytes.toString('base64'))
+  if (animation) {
+    expect(animation.count).toBe(6)
+    expect(animation.unique).toBeGreaterThan(1)
+  }
   for (const [format, head] of [
     ['OBJ', '# OpenGemStudio'],
     ['STL', 'solid Gem'],
@@ -189,6 +230,7 @@ test('computes tilt, chooses an optimizer cell and traces multiple paths', async
   await expect(dialog(page).locator('.computing')).toHaveCount(0)
   await expect(dialog(page).locator('.metrics button').first()).toContainText('%')
   await button(page, 'Tilt Y').click()
+  await input(page, 'Range', '25')
   await expect(dialog(page).locator('.computing')).toHaveCount(0)
   const graph = await download(page, 'Graph PNG')
   expect(graph.bytes.readUInt32BE(16)).toBe(1160)
@@ -199,6 +241,19 @@ test('computes tilt, chooses an optimizer cell and traces multiple paths', async
   await expect(dialog(page).locator('.opt-cells canvas.ready')).toHaveCount(25)
   await dialog(page).locator('.opt-cells button').nth(13).click()
   await expect(dialog(page).locator('.opt-current')).toContainText('107.50%')
+  await expect(dialog(page).locator('.computing')).toHaveCount(0)
+  await expect(dialog(page).locator('.opt-readout')).toContainText('%')
+  const plot = dialog(page).locator('.tilt-plot canvas')
+  await expect(plot).toHaveAttribute('aria-label', /Tilt Y.*25 degrees/)
+  const preview = dialog(page).locator('.opt-current canvas[width="320"]')
+  const pixels = () => preview.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const before = await pixels()
+  await plot.press('End')
+  await expect(plot).toHaveAttribute('aria-valuenow', '25')
+  await expect(dialog(page).locator('.opt-readout')).toContainText('Tilt 25°')
+  await expect.poll(async () => (await pixels()) !== before).toBe(true)
+  await button(page, 'Tilt 25°').click()
+  await expect(plot).toHaveAttribute('aria-valuenow', '0')
   await button(page, 'Apply ratios').click()
   await expect(field(page, 'Angle')).not.toHaveValue('41.50')
   await menu(page, 'Tools', 'Light paths')
@@ -447,4 +502,246 @@ test('marks edge endpoints, moves the edge dialog and locks a physical distance'
   await button(page, 'Lock meet').click()
   await expect(field(page, 'Depth')).toBeDisabled()
   await button(page, 'Cancel changes').click()
+})
+test('edits both color models and retains a custom preset independently of the project', async ({
+  page,
+}) => {
+  await button(page, 'Aquamarine').click()
+  await button(page, 'HSL').click()
+  await input(page, 'Saturation', '0')
+  await input(page, 'Lightness', '50')
+  await input(page, 'Hue', '240')
+  await input(page, 'Saturation', '100')
+  await expect(page.getByLabel('Stone color hex')).toHaveValue('#0000FF')
+  await button(page, 'RGB').click()
+  await input(page, 'Green', '128')
+  await expect(page.getByLabel('Stone color hex')).toHaveValue('#0080FF')
+  await button(page, 'Save material preset').click()
+  await page.getByLabel('Preset name').fill('Ocean blue')
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await button(page, 'Cancel').click()
+  await page.reload()
+  await button(page, 'Aquamarine').click()
+  await page.getByRole('combobox', { name: 'Material preset' }).selectOption('Ocean blue')
+  await expect(page.getByLabel('Stone color hex')).toHaveValue('#0080FF')
+  await button(page, 'Lighting').click()
+  await page.getByLabel('Background hex').fill('#FFFFFF')
+  await button(page, 'Apply').click()
+  await expect(page.locator('.stage')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await button(page, 'Ocean blue').click()
+  page.once('dialog', (d) => d.accept())
+  await button(page, 'Remove material preset').click()
+  await expect(dialog(page)).toContainText('Preset removed')
+  await button(page, 'Cancel').click()
+  const project = deserialize((await download(page, 'Save project')).bytes.toString())
+  expect(project.material.color).toBe('#0080ff')
+})
+
+test('opens the asymmetric pear and includes its rear girdle labels on the cutting sheet', async ({
+  page,
+}) => {
+  await menu(page, 'File', 'Design library')
+  await expect(dialog(page).locator('.design-card')).toHaveCount(12)
+  await dialog(page).locator('.design-card').filter({ hasText: 'Pear Fan' }).click()
+  await expect(page.locator('.status')).toContainText('61 facets')
+  await button(page, 'Edit G1').click()
+  await expect(page.getByLabel('Custom indices', { exact: true })).toHaveValue(
+    '96 6 12 18 24 72 78 84 90',
+  )
+  await button(page, 'Cutting instructions').click()
+  await expect(dialog(page)).toContainText('Profile · rear')
+  await expect(dialog(page).locator('.tier-reference text')).toHaveCount(18)
+})
+test('inspects and edits one facet from the expanded viewport and reopens its finish', async ({
+  page,
+}) => {
+  await button(page, 'Expand viewport').click()
+  await button(page, 'Solid').click()
+  await menu(page, 'Orientation', 'Crown')
+  const faces = page.locator('.orbit .selectable[data-tier=C2]')
+  await expect(faces).toHaveCount(8)
+  await faces.first().click()
+  await expect(page.locator('.floating-facet')).toContainText('mm²')
+  await button(page, 'Frost facet').click()
+  await expect(button(page, 'Polish facet')).toHaveAttribute('aria-pressed', 'true')
+  const file = await download(page, 'Save project')
+  const original = deserialize(file.bytes.toString())
+  expect(original.tiers.find((t) => t.id === 'C2')?.frosted).toHaveLength(1)
+  await button(page, 'Delete facet').click()
+  await expect(faces).toHaveCount(7)
+  await button(page, 'Undo').click()
+  await expect(faces).toHaveCount(8)
+  const restored = deserialize((await download(page, 'Save project')).bytes.toString())
+  expect(restored).toEqual(original)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: file.name, mimeType: 'application/json', buffer: file.bytes })
+  await button(page, 'Solid').click()
+  await menu(page, 'Orientation', 'Crown')
+  await faces.first().click()
+  await expect(button(page, 'Polish facet')).toBeVisible()
+  await button(page, 'Polish facet').click()
+  await expect(button(page, 'Frost facet')).toBeVisible()
+})
+test('recenters fine adjustment while preserving the full numeric entry range', async ({
+  page,
+}) => {
+  const angle = page.getByRole('slider', { name: 'Angle slider', exact: true })
+  await page.getByTitle('Fine angle adjustment', { exact: true }).click()
+  await expect(angle).toHaveAttribute('min', '41')
+  await input(page, 'Angle', '47.125')
+  await expect(field(page, 'Angle')).toHaveValue('47.125')
+  await expect(angle).toHaveAttribute('min', '46.625')
+  const box = (await angle.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2, { steps: 10 })
+  await page.mouse.up()
+  const value = Number(await field(page, 'Angle').inputValue())
+  expect(value).toBeGreaterThan(47.4)
+  expect(value).toBeLessThan(47.58)
+  await expect.poll(async () => Number(await angle.getAttribute('min'))).toBeCloseTo(value - 0.5, 4)
+  await angle.press('ArrowRight')
+  await expect(field(page, 'Angle')).toHaveValue((value + 0.001).toFixed(3))
+  await button(page, 'Cancel changes').click()
+})
+test('keeps cutting instructions readable on a small phone and preserves the print layout', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 695 })
+  await menu(page, 'Main menu', 'Cutting instructions')
+  const sheet = dialog(page).locator('.sheet')
+  const content = dialog(page).locator('.dialog-content')
+  await expect(sheet.locator('figure:visible')).toHaveCount(1)
+  await sheet.getByRole('button', { name: 'Pavilion', exact: true }).click()
+  await expect(sheet.locator('figure:visible')).toContainText('Pavilion')
+  await expect(sheet.locator('tbody tr')).toHaveCount(7)
+  expect(await content.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.print-only .sheet figure:visible')).toHaveCount(3)
+  await expect(page.locator('.print-only .sheet-views')).toBeHidden()
+})
+test('keeps editing and downloads a project when browser storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Storage disabled', 'SecurityError')
+      },
+    })
+  })
+  await page.reload()
+  await expect(page.locator('.save-state')).toHaveText('Download to save')
+  await input(page, 'Angle', '41.135')
+  await button(page, 'Apply changes').click()
+  await expect(page.locator('.save-state')).toHaveText('Download to save')
+  const file = await download(page, 'Save project')
+  const design = deserialize(file.bytes.toString())
+  expect(design.tiers.find((t) => t.label === 'P2')?.angle).toBeCloseTo(41.135, 4)
+})
+test('loads a lighting panorama, saves only its RGB values and can remove it', async ({ page }) => {
+  const fixture = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 64
+    c.height = 32
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#f97b35'
+    ctx.fillRect(0, 0, 32, 32)
+    ctx.fillStyle = '#3283fe'
+    ctx.fillRect(32, 0, 32, 32)
+    return c.toDataURL().split(',')[1]
+  })
+  await menu(page, 'Tools', 'Material and lighting')
+  await button(page, 'Lighting').click()
+  const file = page.getByLabel('Panorama image', { exact: true })
+  await file.setInputFiles({
+    name: 'bad.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('bad file'),
+  })
+  await expect(dialog(page).getByRole('alert')).toContainText('Could not read')
+  await file.setInputFiles({
+    name: 'private filename.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(fixture, 'base64'),
+  })
+  await expect(dialog(page).getByRole('combobox', { name: 'Lighting model' })).toHaveValue(
+    'Panorama',
+  )
+  await expect(dialog(page).getByRole('img', { name: 'Lighting panorama' })).toBeVisible()
+  await input(page, 'Light rotation', '-55')
+  await input(page, 'Exposure', '1.25')
+  await button(page, 'Apply').click()
+  const project = await download(page, 'Save project')
+  const content = project.bytes.toString()
+  expect(content).not.toContain('private filename')
+  const d = deserialize(content)
+  expect(d.render.lighting).toBe('Panorama')
+  expect(d.render.panorama?.rgb.length).toBe(131072)
+  expect(d.render.panorama?.rotation).toBe(-55)
+  expect(d.render.panorama?.exposure).toBe(1.25)
+  await page.reload()
+  await menu(page, 'Tools', 'Material and lighting')
+  await button(page, 'Lighting').click()
+  await expect(field(page, 'Light rotation')).toHaveValue('-55')
+  await page.setViewportSize({ width: 320, height: 695 })
+  expect(
+    await dialog(page)
+      .locator('.dialog-content')
+      .evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBe(0)
+  await button(page, 'Remove panorama').click()
+  await expect(dialog(page).getByRole('combobox', { name: 'Lighting model' })).toHaveValue('Studio')
+  await button(page, 'Apply').click()
+  const [cleared] = await Promise.all([
+    page.waitForEvent('download'),
+    menu(page, 'Export', 'Project · OGS'),
+  ])
+  expect(deserialize(await readFile(await cleared.path(), 'utf8')).render.panorama).toBeUndefined()
+})
+test('locks a meet and edits a tier without leaving the expanded view', async ({ page }) => {
+  await button(page, 'Expand viewport').click()
+  await button(page, 'Solid').click()
+  await menu(page, 'Orientation', 'Pavilion')
+  await button(page, 'Add meet').click()
+  await page.locator('.orbit .targets circle').first().click()
+  await expect(field(page, 'Depth')).toBeDisabled()
+  await button(page, 'Clear 1 meet').click()
+  await expect(field(page, 'Depth')).toBeEditable()
+  await button(page, 'Cancel changes').click()
+  await button(page, 'Close controls').click()
+  await button(page, 'Cut controls').click()
+  await input(page, 'Angle', '41.25')
+  await button(page, 'Apply changes').click()
+  await expect(field(page, 'Angle')).toHaveValue('41.25')
+  await button(page, 'Restore workspace').click()
+  await expect(button(page, 'Edit P2')).toContainText('41.25°')
+})
+test('zooms about the pointer, pans to an adjacent facet and recenters', async ({ page }) => {
+  await button(page, 'Solid').click()
+  const stone = page.locator('.orbit>.stone')
+  const before = (await stone.boundingBox())!
+  const pointer = { x: before.x + before.width * 0.66, y: before.y + before.height * 0.54 }
+  await page.mouse.move(pointer.x, pointer.y)
+  await page.mouse.wheel(0, -170)
+  await expect(button(page, 'Pan view')).toBeEnabled()
+  // Native wheel coordinates and layout bounds may be snapped to CSS pixels.
+  const zoomed = (await stone.boundingBox())!
+  expect(Math.abs(zoomed.x + zoomed.width * 0.66 - pointer.x)).toBeLessThan(1)
+  expect(Math.abs(zoomed.y + zoomed.height * 0.54 - pointer.y)).toBeLessThan(1)
+  const points = await stone.locator('.surface').first().getAttribute('points')
+  await button(page, 'Pan view').click()
+  const enlarged = (await stone.boundingBox())!
+  await page.mouse.move(pointer.x, pointer.y)
+  await page.mouse.down()
+  await page.mouse.move(pointer.x + 50, pointer.y + 15, { steps: 6 })
+  await page.mouse.up()
+  const shifted = (await stone.boundingBox())!
+  expect(Math.abs(shifted.x - enlarged.x - 50)).toBeLessThanOrEqual(1)
+  expect(Math.abs(shifted.y - enlarged.y - 15)).toBeLessThanOrEqual(1)
+  await expect(stone.locator('.surface').first()).toHaveAttribute('points', points!)
+  await button(page, 'Fit to view').click()
+  await expect(button(page, 'Pan view')).toBeDisabled()
+  const restored = (await stone.boundingBox())!
+  expect(restored.x).toBeCloseTo(before.x, 2)
+  expect(restored.y).toBeCloseTo(before.y, 2)
 })

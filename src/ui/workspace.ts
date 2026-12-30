@@ -4,6 +4,7 @@ import { commitCut, cutSetup, newId, remapDraft, solve, uncut, type Cut } from '
 import { examples } from '../core/designs'
 import { download, filename } from '../core/export'
 import { build } from '../core/mesh'
+import { defaultTilt, type TiltSettings } from '../core/performance'
 import { deserialize, limits, parseDesign, serialize } from '../core/project'
 import type { Design, Face, Style, Tier, View } from '../core/types'
 
@@ -121,7 +122,21 @@ export function useWorkspace() {
   const [message, setMessage] = useState('')
   const [stored, setStored] = useState(true)
   const [prefs, setPrefs] = useState(settings)
-  const [wide, setWide] = useState(false)
+  const [wide, showWide] = useState(false)
+  const [wideTools, setWideTools] = useState(false)
+  function setWide(next: boolean) {
+    showWide(next)
+    setWideTools(false)
+    setPanel(null)
+  }
+  function toggleMeet() {
+    setPicking(!picking)
+    setPanel(null)
+    setSpin(false)
+    if (wide) setWideTools(true)
+  }
+  const [tilt, setTilt] = useState(defaultTilt)
+  const adjustTilt = (change: Partial<TiltSettings>) => setTilt((old) => ({ ...old, ...change }))
   const [showGrid, setShowGrid] = useState(true)
   const [showDiagrams, setShowDiagrams] = useState(true)
   const [showEdges, setShowEdges] = useState(true)
@@ -270,7 +285,15 @@ export function useWorkspace() {
   function patchTier(id: string, patch: Partial<Tier>) {
     if (!allowDiscard()) return
     const tiers = design.tiers.map((t) => (t.id === id ? { ...t, ...patch } : t))
-    change({ ...design, tiers }, id)
+    if (
+      change({ ...design, tiers }, id) &&
+      facet?.tier === id &&
+      patch.frosted &&
+      !patch.indices &&
+      !patch.hidden
+    ) {
+      setFacet({ ...facet, frosted: patch.frosted.includes(facet.index) })
+    }
   }
   function remove(id: string) {
     const tiers = design.tiers.filter((t) => t.id !== id)
@@ -377,6 +400,11 @@ export function useWorkspace() {
     setPrefs,
     wide,
     setWide,
+    wideTools,
+    setWideTools,
+    toggleMeet,
+    tilt,
+    adjustTilt,
     spin,
     setSpin,
     showGrid,

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Grid2X2, RefreshCcw, ScanSearch } from 'lucide-react'
 import { crownView } from '../core/camera'
-import { lights } from '../core/designs'
+import { availableLights } from '../core/designs'
 import { clamp, clean } from '../core/math'
+import { tiltView } from '../core/performance'
 import { tangentVariant } from '../core/transform'
 import OptimizeWorker from '../workers/optimize.worker?worker&inline'
 import type { GridJob, Thumb, Trial } from '../workers/optimize.worker'
@@ -159,7 +160,20 @@ export function OptimizerDialog({ ws }: ToolProps) {
     [variant, mesh, render, material],
   )
   const cell = { ...current, next: variant.design, scene: variant.mesh ? selected : null }
-  const { data, error } = useSweep(selected, 20, 'X', 42, 21)
+  const { range, axis, keys, table, fine } = ws.tilt
+  const { data, error } = useSweep(cell.scene, range, axis, fine ? 128 : 64, 21)
+  const [index, setIndex] = useState(10)
+  const angle = clean((range * (index - 10)) / 10, 2)
+  const stats = data[index]?.all
+  const view = useMemo(() => tiltView(angle, axis), [angle, axis])
+  const tilted = useMemo(
+    () => ({
+      ...selected,
+      view,
+      render: { ...render, resolution: Math.min(render.resolution, 320) },
+    }),
+    [selected, render, view],
+  )
   const center = (k = n) => setPos([Math.floor(k / 2), Math.floor(k / 2)])
   function refine() {
     const w = (pRange[1] - pRange[0]) / 4,
@@ -294,13 +308,14 @@ export function OptimizerDialog({ ws }: ToolProps) {
           )}
           <p>
             Ratios are percentages of the original slopes. Pick a stone or drag across a region to
-            narrow the grid.
+            narrow the grid. Drag the graph to tilt the selected cut. Adjust the axis and range in
+            Tilt performance.
           </p>
         </div>
         <div className="stack opt-controls">
           <div className="opt-current">
             <div className="preview-stage">
-              {cell.scene && <Preview scene={cell.scene} size={144} />}
+              {cell.scene && <Preview scene={tilted} size={144} />}
             </div>
             <div className="stack">
               <div className="row">
@@ -323,10 +338,25 @@ export function OptimizerDialog({ ws }: ToolProps) {
           </div>
           <Plot
             data={data}
-            range={20}
-            caption="Tilt X · selected ratios"
+            range={range}
+            keys={keys}
+            table={table && !!selected.mesh.table[0]}
+            index={index}
+            setIndex={setIndex}
+            caption={'Tilt ' + axis + ' · selected ratios'}
             error={!cell.scene ? 'These ratios remove the entire stone.' : error}
           />
+          <div className="opt-readout">
+            <button type="button" onClick={() => setIndex(10)} title="Reset tilt to zero">
+              Tilt {angle}°
+            </button>
+            <span>
+              Return <b>{stats ? stats.iso.toFixed(1) + '%' : '—'}</b>
+            </span>
+            <span>
+              Window <b>{stats ? stats.window.toFixed(1) + '%' : '—'}</b>
+            </span>
+          </div>
           <Bounds label="Pavilion" range={pRange} onChange={setP} />
           <Bounds label="Crown" range={cRange} onChange={setC} />
           <div className="two-fields">
@@ -344,7 +374,7 @@ export function OptimizerDialog({ ws }: ToolProps) {
             <Field label="Lighting">
               <Select
                 label="Preview lighting"
-                options={lights}
+                options={availableLights(d.render)}
                 value={lighting}
                 onChange={(v) => setLighting(v as Lighting)}
               />

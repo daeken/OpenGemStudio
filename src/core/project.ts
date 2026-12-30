@@ -1,4 +1,5 @@
 import { lights } from './designs'
+import { skyLength } from './panorama'
 import { approx } from './math'
 import { build } from './mesh'
 import type { Design, Material, RenderOptions, Tier } from './types'
@@ -56,10 +57,23 @@ export function parseMaterial(raw: unknown): Material {
 }
 function parseRender(raw: unknown): RenderOptions {
   const r = object(raw)
-  const lighting = lights.find((l) => l === r.lighting)
+  let panorama: RenderOptions['panorama']
+  if (r.panorama !== undefined) {
+    const rawMap = object(r.panorama)
+    const rgb = str(rawMap.rgb, 'panorama data', skyLength)
+    ensure(rgb.length === skyLength && /^[A-Za-z0-9+/]+$/.test(rgb), 'panorama data')
+    panorama = {
+      rgb,
+      rotation: num(rawMap.rotation, 'panorama rotation', -180, 180),
+      exposure: num(rawMap.exposure, 'panorama exposure', -4, 4),
+    }
+  }
+  const lighting =
+    panorama && r.lighting === 'Panorama' ? 'Panorama' : lights.find((l) => l === r.lighting)
   ensure(lighting, 'lighting model')
   return {
     lighting,
+    ...(panorama ? { panorama } : {}),
     background: color(r.background),
     window: color(r.window),
     headColor: color(r.headColor),

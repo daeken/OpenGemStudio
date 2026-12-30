@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,7 +9,16 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { camera, frontFace, localVector, project, screenSize, type Frame } from '../core/camera'
+import {
+  camera,
+  frontFace,
+  localVector,
+  project,
+  screenSize,
+  navigate,
+  type ScreenPoint,
+  type Frame,
+} from '../core/camera'
 import { add, approx, basis, clamp, dot, mul, type Vec } from '../core/math'
 import { direction } from '../core/gear'
 import { diagramLabels } from '../core/annotations'
@@ -334,7 +344,11 @@ export function Stone({
     )
   }, [plane, mesh, frame])
   return (
-    <div className={'stone ' + className} style={style} data-style={mode}>
+    <div
+      className={'stone ' + (facet ? 'inspecting ' : '') + className}
+      style={style}
+      data-style={mode}
+    >
       {render && <RayCanvas scene={scene} small={small} moving={moving} />}
       <svg viewBox="0 0 1000 1000" className="geometry" strokeLinejoin="round" aria-hidden="true">
         <defs>
@@ -426,21 +440,40 @@ export function Stone({
   )
 }
 
-export function useOrbit(view: View, onChange: (v: View) => void, pinchZoom = false) {
-  const start = useRef<{ x: number; y: number; view: View; drag: boolean; id: number } | null>(null)
+export function pointerPosition(element: HTMLElement, x: number, y: number): ScreenPoint {
+  const rect = element.getBoundingClientRect()
+  return [x - rect.left - rect.width / 2, y - rect.top - rect.height * 0.49]
+}
+export function useOrbit(
+  view: View,
+  onChange: (v: View) => void,
+  navigation?: { pan: boolean; extent: ScreenPoint },
+) {
+  const start = useRef<{
+    x: number
+    y: number
+    view: View
+    drag: boolean
+    id: number
+    pan: boolean
+  } | null>(null)
   const dragged = useRef(false)
   const touches = useRef(new Map<number, [number, number]>())
-  const pinch = useRef<{ distance: number; view: View } | null>(null)
+  const pinch = useRef<{ distance: number; view: View; center: ScreenPoint } | null>(null)
+  function midpoint(element: HTMLElement) {
+    const [a, b] = Array.from(touches.current.values())
+    return pointerPosition(element, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+  }
   function separation() {
     const [a, b] = Array.from(touches.current.values())
     return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))
   }
   const [moving, setMoving] = useState(false)
   function down(e: ReactPointerEvent<HTMLElement>) {
-    if (pinchZoom && e.pointerType === 'touch') {
+    if (navigation && e.pointerType === 'touch') {
       touches.current.set(e.pointerId, [e.clientX, e.clientY])
       if (touches.current.size === 2) {
-        pinch.current = { distance: separation(), view }
+        pinch.current = { distance: separation(), view, center: midpoint(e.currentTarget) }
         start.current = null
         dragged.current = true
         setMoving(true)
@@ -448,16 +481,24 @@ export function useOrbit(view: View, onChange: (v: View) => void, pinchZoom = fa
       }
       if (touches.current.size > 1) return
     }
-    if (e.button !== 0 || !e.isPrimary) return
+    const pan = !!navigation && view.zoom > 1 && (navigation.pan || e.altKey || e.button === 1)
+    if ((e.button !== 0 && !(e.button === 1 && pan)) || !e.isPrimary) return
+    if (e.button === 1) e.preventDefault()
     dragged.current = false
-    start.current = { x: e.clientX, y: e.clientY, view, drag: false, id: e.pointerId }
+    start.current = { x: e.clientX, y: e.clientY, view, drag: false, id: e.pointerId, pan }
   }
   function move(e: ReactPointerEvent<HTMLElement>) {
     if (touches.current.has(e.pointerId)) {
       touches.current.set(e.pointerId, [e.clientX, e.clientY])
-      if (pinch.current && touches.current.size >= 2) {
-        const { view: original, distance } = pinch.current
-        onChange({ ...original, zoom: clamp((original.zoom * separation()) / distance, 0.4, 5) })
+      if (navigation && pinch.current && touches.current.size >= 2) {
+        const { view: original, distance, center } = pinch.current
+        const now = midpoint(e.currentTarget)
+        onChange(
+          navigate(original, navigation.extent, (original.zoom * separation()) / distance, center, [
+            now[0] - center[0],
+            now[1] - center[1],
+          ]),
+        )
         return
       }
     }
@@ -472,6 +513,10 @@ export function useOrbit(view: View, onChange: (v: View) => void, pinchZoom = fa
       setMoving(true)
     }
     const v = origin.view
+    if (origin.pan && navigation) {
+      onChange(navigate(v, navigation.extent, v.zoom, [0, 0], [dx, dy]))
+      return
+    }
     onChange(
       e.shiftKey
         ? { ...v, roll: (v.roll ?? 0) - dx * 0.36 }
@@ -525,6 +570,7 @@ export function Preview({
   mode?: Style
 }) {
   const [view, setView] = useState(scene.view)
+  useLayoutEffect(() => setView(scene.view), [scene.view])
   const { moving, events } = useOrbit(view, setView)
   const current = useMemo(
     () => ({ ...scene, view }),

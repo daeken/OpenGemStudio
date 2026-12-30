@@ -1,6 +1,6 @@
 # OpenGemStudio
 
-[**Open the studio**](https://daeken.github.io/OpenGemStudio/) · [Design and optics notes](docs/model.md) · [MIT License](LICENSE)
+[**Open the studio**](https://daeken.github.io/OpenGemStudio/) · [Cut your first brilliant](docs/guide.md) · [Design and optics notes](docs/model.md) · [MIT License](LICENSE)
 
 Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray tracing and exports run on the device. There is no account, server-side computation, tracking script or paid service to set up.
 
@@ -13,7 +13,7 @@ Design, inspect and proof-cut faceted gemstones in a browser. All geometry, ray 
 3. Open **Tools → Cutting assistant** to replay the sequence from a block of rough, one facet or tier at a time.
 4. Use **File → Save project** to download a portable `.ogs` file. Drop it on the studio or use **File → Open project** to continue.
 
-For a fresh block choose **File → New design**. For an editable example, choose **File → Design library**. Open **Help → Studio guide → Cut a round** for a seven-tier exercise that builds a brilliant from a blank cube. In Solid mode, double-click the view for the active side’s gear positions. Enable **View → Render inset** to watch the optics change as you work. On a phone, pinch to zoom the main view. Use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
+For a fresh block choose **File → New design**. Choose from [12 editable examples](docs/designs.png) in **File → Design library**, including a pear, a marquise, a trilliant and a cushion. Open **Help → Studio guide → Cut a round** for a seven-tier exercise that builds a brilliant from a blank cube. In Solid mode, double-click the view for the active side’s gear positions. Enable **View → Render inset** to watch the optics change as you work. Zoom toward a facet with the mouse wheel or a pinch. Pan with the hand tool, Alt-drag or two fingers. Use the bottom tabs to switch between the design, sequence and cut controls. The small model beside the gear rotates independently.
 
 ### Work offline
 
@@ -22,14 +22,14 @@ Choose **Help → Download offline app** on the [hosted site](https://daeken.git
 ## Workbench
 
 - **Faceting** — Rectangular starting stock, custom gears, symmetrical and arbitrary positions, mirroring, fractional indices, vertex and edge meetpoints, fine adjustment and jump-to-meet.
-- **Editing** — Reorder tiers, hide cuts, mark preforms, frost individual facets, adjust notes and undo or redo applied changes. Rotate or reflect a design, resize the girdle, scale the outline or change tangent ratios independently.
-- **Materials** — Choose a preset or specify refractive index, dispersion, color, clarity, density and specific gravity. Inspect the result under several lighting models, including angle rings and leakage highlighting.
+- **Editing** — Reorder tiers, hide cuts, mark preforms, check the surface area of a facet, frost or polish it, adjust notes and undo or redo applied changes. Rotate or reflect a design, resize the girdle, scale the outline or change tangent ratios independently.
+- **Materials** — Choose from 16 presets or set the refractive index, dispersion, RGB or HSL color, clarity, density and specific gravity. Save custom presets. Inspect angle rings, highlight leakage or illuminate the model with a local panorama.
 - **Analysis** — Trace a light path and inspect incidence angles, plot performance across two tilt axes, compare a grid of candidate cuts and calculate size, estimated weight and yield.
-- **Outputs** — Printable cutting sheets with vector diagrams, CSV, PNG, animated GIF, OBJ, STL and DXF. Select **Print / PDF** and use your browser's PDF destination for a PDF copy.
+- **Outputs** — Printable cutting sheets with vector diagrams, CSV, PNG, animated GIF, OBJ, STL and DXF. Select **Print / PDF** and use your browser’s PDF destination for a PDF copy. On a phone, switch between illustrated views above the tier list.
 
 ## Project data
 
-OpenGemStudio stores up to 16 recent projects in this browser's local storage when available. Clearing site data or using a private window can remove them. Download important work as `.ogs` files. The format is [versioned JSON](docs/model.md#project-files).
+OpenGemStudio stores up to 16 recent projects in this browser's local storage when available. Clearing site data or using a private window can remove them. Download important work as `.ogs` files. The format is [versioned JSON](docs/model.md#project-files). Projects include a reduced copy of any custom lighting panorama that you load. To exclude it, choose **Remove panorama** before saving.
 
 OpenGemStudio is an independent implementation informed by the [public Gem Cut Studio documentation](https://gemcutstudio.com/documentation/) and [screenshots](https://gemcutstudio.com/screenshots/). It uses original code and examples. It does not read or write Gem Cut Studio, GemCad or Datavue files. The renderer and analysis are idealized estimates. Verify the diagram, winding and meets before cutting valuable rough.
 

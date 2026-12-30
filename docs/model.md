@@ -28,7 +28,9 @@ The cutting sheet ratios use width W as the denominator. L and H are length and 
 
 For each pixel, the tracer finds the near and far intersections of the viewing ray with the convex solid. It applies Snell's law at the first face and follows the transmitted ray. Internal incidence above the critical angle `asin(1 / RI)` produces total internal reflection. At a transmitting interface the principal ray exits. The rendered image includes approximate surface reflection, Fresnel losses and distance-dependent tint. It does not recursively follow every weak reflected branch. The bounce limit bounds computation.
 
-Still renders with nonzero dispersion trace three refractive indices around the nominal value. Moving previews use a single index and a lower resolution. Studio uses procedural nearby light panels above and below the stone. The analytical modes deliberately ignore tint and dispersion. Frost and reduced clarity are approximations. Material presets are illustrative scalar values, with no birefringence or spectral calibration.
+Still renders with nonzero dispersion trace three refractive indices around the nominal value. Moving previews use a single index and a lower resolution. Studio uses procedural nearby light panels above and below the stone. **Panorama** accepts a local 2∶1 equirectangular JPEG, PNG or WebP up to 16 MB. The viewer is on the positive Z axis of the camera frame. The middle of the image is behind the stone, the left and right edges wrap together at the viewer and the top of the map is up. The sampler uses bilinear interpolation in linear light. Increasing exposure by one stop doubles the incident light before tone mapping. Custom panoramas affect rendering only.
+
+The analytical modes deliberately ignore tint and dispersion. Frost and reduced clarity are approximations. Material presets are illustrative scalar values, with no birefringence or spectral calibration.
 
 Tilt analysis uses parallel rays and counts equal projected areas. Return is the fraction of rays leaving above the horizon through the upper part of the stone outside the head shadow. Cosine weights those returns by the exit direction projected onto the viewing axis. Window counts exits below the horizon or through the pavilion. Head shadow counts rays inside the configured cone. Diffuse or unresolved rays are reported separately. All percentages use samples that hit the stone. The optional table curves restrict this denominator to rays entering through the table. Small facets and narrow peaks can be undersampled. Select higher sample density to check stability.
 
@@ -38,11 +40,13 @@ Representative material values may vary across specimens. Useful references incl
 
 An `.ogs` file is UTF-8 JSON with three top-level fields.
 
-| Field | Meaning |
-| --- | --- |
-| `format` | The string `OpenGemStudio` |
-| `version` | Integer `1` |
-| `design` | A design with metadata, gear, rough, scale, ordered tiers, material and rendering options |
+| Field     | Meaning                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `format`  | The string `OpenGemStudio`                                                                |
+| `version` | Integer `1`                                                                               |
+| `design`  | A design with metadata, gear, rough, scale, ordered tiers, material and rendering options |
+
+When present, `render.panorama` contains `rotation` in degrees, `exposure` in stops and `rgb` as Base64-encoded 256 × 128 sRGB triplets in row order. The fixed-size image travels with the file even when another lighting model is selected. Use **Remove panorama** to omit it. Source filenames, file paths and original image metadata are excluded.
 
 The typed fields live in [types.ts](../src/core/types.ts) and the file reader in [project.ts](../src/core/project.ts). Tier indices are sorted in the half-open interval [0, gear). Offsets are measured from the original origin in geometry units. The reader checks numeric ranges, identifiers and whether the planes enclose a solid. Undo history, uncommitted edits, view orientation and local preferences are outside the project file.
 

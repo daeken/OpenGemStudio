@@ -1,5 +1,5 @@
 import TiltWorker from '../workers/tilt.worker?worker&inline'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChartNoAxesCombined, Download, Image, Pause, Play, Video } from 'lucide-react'
 import { crownView } from '../core/camera'
 import { canvasToBlob, download, filename } from '../core/export'
@@ -10,12 +10,14 @@ import { Dialog, IconButton, Range, Slider } from './controls'
 import type { ToolProps } from './Projects'
 import { Stone } from './Stone'
 
-export function useSweep(scene: Scene, range: number, axis: TiltAxis, n = 64, steps = 41) {
+export function useSweep(scene: Scene | null, range: number, axis: TiltAxis, n = 64, steps = 41) {
   const [data, set] = useState<TiltSample[]>([])
   const [error, setError] = useState('')
-  useEffect(() => {
+  // Do not expose a previous design's numbers, even for a single paint.
+  useLayoutEffect(() => {
     set([])
     setError('')
+    if (!scene) return
     const worker = new TiltWorker()
     worker.onmessage = ({ data }) => {
       set(data)
@@ -42,6 +44,15 @@ export const metrics = [
 type Metric = (typeof metrics)[number]['key']
 const allKeys = metrics.map((m) => m.key)
 
+const plotSize = (small: boolean) =>
+  small ? { l: 68, t: 47, r: 28, b: 70 } : { l: 47, t: 37, r: 20, b: 53 }
+const compactLabels: Record<Metric, string> = {
+  iso: 'Return',
+  cos: 'Cosine',
+  window: 'Window',
+  head: 'Head',
+  other: 'Other',
+}
 function paint(
   canvas: HTMLCanvasElement,
   rows: TiltSample[],
@@ -50,23 +61,21 @@ function paint(
   table: boolean,
   index: number,
   caption: string,
+  small: boolean,
 ) {
   const c = canvas.getContext('2d')!
   const w = 580,
-    h = 320,
-    l = 47,
-    t = 37,
-    r = 20,
-    b = 53
+    h = 320
+  const { l, t, r, b } = plotSize(small)
   canvas.width = w * 2
   canvas.height = h * 2
   c.scale(2, 2)
   c.fillStyle = '#11161e'
   c.fillRect(0, 0, w, h)
   c.fillStyle = '#d4dbe5'
-  c.font = '500 12px Inter,sans-serif'
-  c.fillText(caption, l, 21)
-  c.font = '11px Inter,sans-serif'
+  c.font = small ? '500 19px Inter,sans-serif' : '500 13px Inter,sans-serif'
+  c.fillText(caption, l, small ? 27 : 21, w - l - r)
+  c.font = small ? '18px Inter,sans-serif' : '12px Inter,sans-serif'
   const x = (fraction: number) => l + (w - l - r) * fraction
   const y = (pct: number) => t + (h - t - b) * (1 - pct / 100)
   const line = (ax: number, ay: number, bx: number, by: number) => {
@@ -79,14 +88,15 @@ function paint(
   c.lineWidth = 1
   c.strokeStyle = '#2c3441'
   c.fillStyle = '#92a0b1'
-  for (let i = 0; i <= 100; i += 20) {
+  for (let i = 0; i <= 100; i += small ? 25 : 20) {
     c.fillText(i + '%', l - 9, y(i) + 4)
     line(l, y(i), w - r, y(i))
   }
   c.textAlign = 'center'
-  for (let j = 0; j <= 6; j++) {
-    const px = x(j / 6)
-    c.fillText(+(range * (j / 3 - 1)).toFixed(1) + '°', px, h - b + 17)
+  const ticks = small ? 4 : 6
+  for (let j = 0; j <= ticks; j++) {
+    const px = x(j / ticks)
+    c.fillText(+(range * ((2 * j) / ticks - 1)).toFixed(1) + '°', px, h - b + (small ? 24 : 17))
     line(px, t, px, h - b)
   }
   const pos = (i: number) => x(i / (rows.length - 1))
@@ -102,7 +112,7 @@ function paint(
     c.strokeStyle = c.fillStyle = color
     for (const mode of table ? (['all', 'table'] as const) : (['all'] as const)) {
       c.setLineDash(mode === 'table' ? [4, 4] : [])
-      c.lineWidth = mode === 'table' ? 1.3 : 2.1
+      c.lineWidth = (mode === 'table' ? 1.3 : 2.1) * (small ? 1.4 : 1)
       c.lineJoin = 'round'
       c.beginPath()
       let started = false
@@ -126,12 +136,12 @@ function paint(
       c.arc(px, y(rows[index].all[key]), 3.1, 0, 2 * Math.PI)
       c.fill()
     }
-    const base = x(k / filtered.length)
+    const base = small ? 16 + (k * (w - 18)) / filtered.length : x(k / filtered.length)
     c.beginPath()
-    c.arc(base + 3, h - 13, 3, 0, Math.PI * 2)
+    c.arc(base + 3, h - (small ? 19 : 13), small ? 5 : 3, 0, Math.PI * 2)
     c.fill()
     c.textAlign = 'left'
-    c.fillText(label, base + 11, h - 9)
+    c.fillText(small ? compactLabels[key] : label, base + (small ? 16 : 11), h - (small ? 13 : 9))
   })
 }
 
@@ -159,20 +169,46 @@ export function Plot({
 }: PlotProps) {
   const ownRef = useRef<HTMLCanvasElement>(null)
   const ref = canvasRef ?? ownRef
-  useEffect(() => {
-    if (ref.current) paint(ref.current, data, range, keys, table, index, caption)
-  }, [data, range, keys, index, caption, table, ref])
+  const [small, setSmall] = useState(false)
+  useLayoutEffect(() => {
+    const target = ref.current
+    if (!target) return
+    const resize = () => setSmall(target.clientWidth < 480)
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [ref])
+  useLayoutEffect(() => {
+    if (ref.current) paint(ref.current, data, range, keys, table, index, caption, small)
+  }, [data, range, keys, index, caption, table, ref, small])
   function scrub(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
-    const x = clamp((((e.clientX - rect.x) / rect.width) * 580 - 47) / 513, 0, 1)
+    const { l, r } = plotSize(small)
+    const x = clamp((((e.clientX - rect.x) / rect.width) * 580 - l) / (580 - l - r), 0, 1)
     if (data.length) setIndex?.(Math.round(x * (data.length - 1)))
   }
   return (
     <div className="tilt-plot">
       <canvas
         ref={ref}
-        role="img"
+        role={setIndex ? 'slider' : 'img'}
         aria-label={caption + ' for ' + range + ' degrees in each direction'}
+        tabIndex={setIndex ? 0 : undefined}
+        aria-valuemin={setIndex ? -range : undefined}
+        aria-valuemax={setIndex ? range : undefined}
+        aria-valuenow={setIndex ? Number((data[index]?.angle ?? 0).toFixed(3)) : undefined}
+        onKeyDown={(e) => {
+          if (!setIndex || !data.length) return
+          let next = index
+          if (e.key === 'Home') next = 0
+          else if (e.key === 'End') next = data.length - 1
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next--
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next++
+          else return
+          e.preventDefault()
+          setIndex(clamp(next, 0, data.length - 1))
+        }}
         style={{ cursor: setIndex ? 'crosshair' : 'default' }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -189,13 +225,9 @@ export function Plot({
 
 export function TiltDialog({ ws }: ToolProps) {
   const { design: d, mesh } = ws
-  const [range, setRange] = useState(30)
-  const [axis, setAxis] = useState<TiltAxis>('X')
-  const [table, setTable] = useState(false)
-  const [keys, setKeys] = useState<Metric[]>(allKeys)
+  const { range, axis, table, keys, fine } = ws.tilt
   const [index, setIndex] = useState(20)
   const [playing, setPlaying] = useState(false)
-  const [fine, setFine] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useMemo(
     () => ({ mesh, view: crownView, material: d.material, render: d.render }),
@@ -297,7 +329,7 @@ export function TiltDialog({ ws }: ToolProps) {
           </div>
           <div className="segmented">
             {(['X', 'Y'] as const).map((a) => (
-              <button key={a} aria-pressed={a === axis} onClick={() => setAxis(a)}>
+              <button key={a} aria-pressed={a === axis} onClick={() => ws.adjustTilt({ axis: a })}>
                 Tilt {a}
               </button>
             ))}
@@ -310,10 +342,10 @@ export function TiltDialog({ ws }: ToolProps) {
             integer
             step={1}
             unit="±°"
-            onChange={setRange}
+            onChange={(range) => ws.adjustTilt({ range })}
           />
           <label>
-            <input type="checkbox" checked={fine} onChange={() => setFine(!fine)} />
+            <input type="checkbox" checked={fine} onChange={() => ws.adjustTilt({ fine: !fine })} />
             Higher sample density
           </label>
         </div>
@@ -322,7 +354,7 @@ export function TiltDialog({ ws }: ToolProps) {
             data={data}
             index={index}
             keys={keys}
-            table={table}
+            table={table && !!mesh.table[0]}
             range={range}
             setIndex={set}
             canvasRef={canvas}
@@ -334,8 +366,11 @@ export function TiltDialog({ ws }: ToolProps) {
               <button
                 key={key}
                 aria-pressed={keys.includes(key)}
+                disabled={keys.length === 1 && keys[0] === key}
                 onClick={() =>
-                  setKeys(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])
+                  ws.adjustTilt({
+                    keys: keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+                  })
                 }
               >
                 <i style={{ background: color }} />
@@ -347,16 +382,17 @@ export function TiltDialog({ ws }: ToolProps) {
           <label>
             <input
               type="checkbox"
-              checked={table}
+              checked={table && !!mesh.table[0]}
               disabled={!mesh.table[0]}
-              onChange={() => setTable(!table)}
+              onChange={() => ws.adjustTilt({ table: !table })}
             />
             Overlay table-only results with dashed lines
           </label>
           <p>
             Click or drag the graph to inspect an angle. Return counts unobstructed rays exiting
             above the horizon. Cosine weights those rays by exit angle. Window counts leakage.
-            Values are sampled estimates before color absorption.
+            Values are sampled estimates before color absorption. The optimizer uses these graph
+            settings.
           </p>
         </div>
       </div>

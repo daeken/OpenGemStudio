@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { diagramCodes, diagramLabels } from '../src/core/annotations'
-import { camera, crownView, pavilionView, profileView } from '../src/core/camera'
+import { diagramCodes, diagramLabels, sheetProfile } from '../src/core/annotations'
+import { camera, crownView, pavilionView } from '../src/core/camera'
 import { brilliant, examples } from '../src/core/designs'
 import { build } from '../src/core/mesh'
 
@@ -16,6 +16,7 @@ it.each(examples.map((d) => [d.title, d] as const))(
   (_, design) => {
     const mesh = build(design)!
     const seen = new Set<string>()
+    const profileView = sheetProfile(mesh.faces)
     for (const view of [crownView, profileView, pavilionView]) {
       const frame = camera(mesh, view)
       const faces = mesh.faces

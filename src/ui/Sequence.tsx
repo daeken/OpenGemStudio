@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -134,6 +134,10 @@ export function MaterialCard({ ws }: { ws: Workspace }) {
 export function Sequence({ ws }: { ws: Workspace }) {
   const { design, cut, live } = ws
   const [hidden, setHidden] = useState<Side[]>([])
+  const selectedRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (cut.id && ws.panel === 'editor') selectedRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [cut.id, ws.panel])
   const dragging = useRef(-1)
   const [over, setOver] = useState(-1)
   const tiers = design.tiers
@@ -194,6 +198,7 @@ export function Sequence({ ws }: { ws: Workspace }) {
                   return (
                     <div
                       key={t.id}
+                      ref={active ? selectedRow : null}
                       className={
                         'tier-row ' +
                         (active ? 'chosen ' : '') +

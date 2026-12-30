@@ -6,9 +6,13 @@ import {
   Camera,
   Check,
   ChevronDown,
+  Crosshair,
+  SlidersHorizontal,
+  Unlink,
   Diamond,
   Expand,
   Grid2X2,
+  Hand,
   Maximize,
   Minimize,
   Minus,
@@ -22,6 +26,8 @@ import {
 import {
   axes,
   camera,
+  navigate,
+  type ScreenPoint,
   crownView,
   orientations,
   pavilionView,
@@ -29,14 +35,26 @@ import {
   screenSize,
   studioView,
 } from '../core/camera'
-import { clamp, dist, dot, lerp, type Vec } from '../core/math'
+import { clamp, dist, dot, lerp, hexToRgb, type Vec } from '../core/math'
+import { defaultRender } from '../core/designs'
 import { ROUGH } from '../core/mesh'
 import { direction } from '../core/gear'
 import { meetAngle } from '../core/meet'
 import type { Style, View } from '../core/types'
 import { Actions, Dialog, Field, IconButton, Menu, Numeric, Slider } from './controls'
-import { Drawing, IndexRing, outlineRadius, Preview, Stone, useBounds, useOrbit, xy } from './Stone'
+import {
+  Drawing,
+  pointerPosition,
+  IndexRing,
+  outlineRadius,
+  Preview,
+  Stone,
+  useBounds,
+  useOrbit,
+  xy,
+} from './Stone'
 import type { Workspace } from './workspace'
+import { FacetTools } from './Editor'
 
 function EdgeMark({ a, b, point }: { a: number[]; b: number[]; point: number[] }) {
   const theta = Math.atan2(b[1] - a[1], b[0] - a[0])
@@ -205,19 +223,26 @@ export function Viewport({ ws }: { ws: Workspace }) {
   const [frontOnly, setFrontOnly] = useState(true)
   const [viewSettings, toggleViewSettings] = useState(false)
   const [ref, { width, height }] = useBounds<HTMLDivElement>()
-  const { moving, events } = useOrbit(
-    view,
-    (v) => {
-      setView(v)
-      setSpin(false)
-    },
-    true,
+  const [panMode, setPanMode] = useState(false)
+  useEffect(() => {
+    if (view.zoom <= 1) setPanMode(false)
+  }, [view.zoom])
+  // Panning and zooming move the composed stone. They do not change ray directions.
+  const lens = useMemo(
+    () => ({
+      yaw: view.yaw,
+      tilt: view.tilt,
+      roll: view.roll,
+      perspective: view.perspective,
+      zoom: 1,
+    }),
+    [view.yaw, view.tilt, view.roll, view.perspective],
   )
   const scene = useMemo(
-    () => ({ view, mesh: live, render: visible.render, material: visible.material }),
-    [view, live, visible.render, visible.material],
+    () => ({ view: lens, mesh: live, render: visible.render, material: visible.material }),
+    [lens, live, visible.render, visible.material],
   )
-  const frame = useMemo(() => camera(live, view), [live, view])
+  const frame = useMemo(() => camera(live, lens), [live, lens])
   const [dx, dy] = screenSize(live, frame)
   const mode = picking ? 'Wireframe' : style
   const faceOn = Math.abs(frame.eye[2]) > 1 - 1e-7
@@ -234,6 +259,18 @@ export function Viewport({ ws }: { ws: Workspace }) {
           (height - (height > 450 ? 156 : Math.min(height * 0.31, 130))) / dy,
         ),
       ) * view.zoom
+  const halfWidth = (size * dx) / (2 * view.zoom),
+    halfHeight = (size * dy) / (2 * view.zoom)
+  const extentPx: ScreenPoint = [halfWidth, halfHeight]
+  const pan = navigate(view, extentPx, view.zoom).pan
+  const { moving, events } = useOrbit(
+    view,
+    (v) => {
+      setView(v)
+      setSpin(false)
+    },
+    { pan: panMode, extent: extentPx },
+  )
   const edgePoint = edge ? lerp(...edge, fraction / 100) : null
   const edgeLength = edge ? dist(...edge) * visible.scale : 0
   const edgeAngle =
@@ -243,12 +280,19 @@ export function Viewport({ ws }: { ws: Workspace }) {
   const normal = direction(result.primary, visible.gear, edgeAngle ?? result.angle, cut.side)
   const alreadyLocked = !!edgePoint && cut.locks.some((p) => dist(p, edgePoint) < 1e-8)
   const selected = cut.dirty && !result.error ? result.tier.id : cut.id
+  const isLight = ws.prefs.theme === 'Light'
+  const background =
+    visible.render.background === defaultRender.background && isLight
+      ? '#e7edf2'
+      : visible.render.background
+  const lightBackdrop = dot(hexToRgb(background), [0.213, 0.715, 0.072]) > 0.54
   const name =
     Object.keys(orientations).find((k) => {
       const o = orientations[k]
       return o.tilt === view.tilt && o.yaw === view.yaw && (o.roll ?? 0) === (view.roll ?? 0)
     }) || '3D view'
-  const zoom = (by: number) => setView((old) => ({ ...old, zoom: clamp(old.zoom * by, 0.4, 5) }))
+  const zoom = (by: number, origin?: ScreenPoint) =>
+    setView((old) => navigate(old, extentPx, old.zoom * by, origin))
   const reset = () => {
     setSpin(false)
     setView(mode === 'Render' ? studioView : cut.side === 'Crown' ? crownView : pavilionView)
@@ -267,11 +311,15 @@ export function Viewport({ ws }: { ws: Workspace }) {
     const el = ref.current
     function wheel(e: WheelEvent) {
       e.preventDefault()
-      zoom(Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016))
+      if (el)
+        zoom(
+          Math.exp(-clamp(e.deltaY, -200, 200) * 0.0016),
+          pointerPosition(el, e.clientX, e.clientY),
+        )
     }
     el?.addEventListener('wheel', wheel, { passive: false })
     return () => el?.removeEventListener('wheel', wheel)
-  }, [])
+  }, [halfWidth, halfHeight])
   useEffect(() => {
     if (!spin) return
     let frame = 0,
@@ -300,11 +348,26 @@ export function Viewport({ ws }: { ws: Workspace }) {
   return (
     <main className="center-pane">
       <div
-        className={'stage ' + (ws.showGrid ? 'gridded' : '')}
-        style={{ '--view-bg': visible.render.background } as React.CSSProperties}
+        className={
+          'stage ' +
+          (ws.showGrid ? 'gridded ' : '') +
+          (lightBackdrop ? 'light-backdrop ' : 'dark-backdrop ') +
+          (lightBackdrop !== isLight ? 'contrast-tools' : '')
+        }
+        style={{ '--view-bg': background } as React.CSSProperties}
       >
         <div
-          className={'orbit ' + (moving ? 'moving ' : '') + (picking ? 'picking' : '')}
+          className={
+            'orbit ' +
+            (moving ? 'moving ' : '') +
+            (picking ? 'picking ' : '') +
+            (panMode ? 'panning' : '')
+          }
+          style={
+            pan
+              ? ({ '--pan-x': pan[0] + 'px', '--pan-y': pan[1] + 'px' } as React.CSSProperties)
+              : undefined
+          }
           ref={ref}
           {...events}
           onDoubleClick={reset}
@@ -415,6 +478,34 @@ export function Viewport({ ws }: { ws: Workspace }) {
             </IconButton>
           </div>
         </div>
+        {wide && !picking && !ws.wideTools && mode !== 'Render' && (
+          <div className="expanded-actions floating">
+            <button className="btn subtle" onClick={() => ws.setWideTools(true)}>
+              <SlidersHorizontal />
+              Cut controls
+            </button>
+            <i />
+            {cut.locks.length < 2 && (
+              <button className="btn subtle" onClick={ws.toggleMeet}>
+                <Crosshair />
+                Add meet
+              </button>
+            )}
+            {cut.locks.length > 0 && (
+              <IconButton
+                title="Clear meets"
+                onClick={() => ws.update({ locks: [], angle: result.angle, depth: result.depth })}
+              >
+                <Unlink />
+              </IconButton>
+            )}
+          </div>
+        )}
+        {wide && ws.facet && !picking && (
+          <div className="floating-facet">
+            <FacetTools ws={ws} />
+          </div>
+        )}
         {picking && !edge && (
           <div className="pick-tip">
             Pick a vertex or an edge
@@ -448,7 +539,7 @@ export function Viewport({ ws }: { ws: Workspace }) {
           <button
             className="zoom-level"
             title="Reset zoom"
-            onClick={() => setView({ ...view, zoom: 1 })}
+            onClick={() => setView(navigate(view, extentPx, 1))}
           >
             {Math.round(view.zoom * 100)}%
           </button>
@@ -456,7 +547,15 @@ export function Viewport({ ws }: { ws: Workspace }) {
             <Plus />
           </IconButton>
           <i />
-          <IconButton title="Fit to view" onClick={() => setView({ ...view, zoom: 1 })}>
+          <IconButton
+            title="Pan view"
+            disabled={view.zoom <= 1}
+            aria-pressed={panMode}
+            onClick={() => setPanMode(!panMode)}
+          >
+            <Hand />
+          </IconButton>
+          <IconButton title="Fit to view" onClick={() => setView(navigate(view, extentPx, 1))}>
             <Scan />
           </IconButton>
           <IconButton

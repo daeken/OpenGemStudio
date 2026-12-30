@@ -1,4 +1,5 @@
 import { clamp, hexToRgb, RAD, type Vec } from './math'
+import { panoramaLight } from './panorama'
 import { Tracer } from './optics'
 import type { Material, Mesh, RenderOptions, View } from './types'
 
@@ -84,7 +85,13 @@ export class Renderer {
     const lighting = scene.render.lighting
     this.analytic = lighting === 'Angle rings' || lighting === 'Isometric' || lighting === 'Cosine'
     this.environment =
-      lighting === 'Random' ? randomRoom : lighting === 'Daylight' ? daylight : studio
+      lighting === 'Panorama' && scene.render.panorama
+        ? panoramaLight(scene.render.panorama)
+        : lighting === 'Random'
+          ? randomRoom
+          : lighting === 'Daylight'
+            ? daylight
+            : studio
   }
 
   // Account for finite-distance studio lights. Intersect a unit sphere
@@ -128,7 +135,8 @@ export class Renderer {
     if (r.end === 'Limit') light = 0.13
     else if (r.end === 'Diffuse') light = 0.79
     else if (r.z > this.headZ) light = this.head[c]
-    else if (t.leakage && o.lighting !== 'Studio') light = this.window[c]
+    else if (t.leakage && o.lighting !== 'Studio' && o.lighting !== 'Panorama')
+      light = this.window[c]
     else light = this.sampleLight(r.px, r.py, r.pz, r.x, r.y, r.z, c)
     const reflected = this.sampleLight(h.x, h.y, h.z, h.rx, h.ry, h.rz, c)
     const f0 = ((m.ri - 1) / (m.ri + 1)) ** 2

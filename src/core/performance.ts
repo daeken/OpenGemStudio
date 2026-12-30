@@ -56,6 +56,20 @@ export function performanceAt(scene: Scene, n: number): Performance {
 }
 
 export type TiltAxis = 'X' | 'Y'
+export interface TiltSettings {
+  range: number
+  axis: TiltAxis
+  table: boolean
+  keys: Exclude<keyof Metrics, 'samples'>[]
+  fine: boolean
+}
+export const defaultTilt: TiltSettings = {
+  range: 30,
+  axis: 'X',
+  table: false,
+  keys: ['iso', 'cos', 'window', 'head', 'other'],
+  fine: false,
+}
 export function tiltView(angle: number, axis: TiltAxis) {
   const yaw = axis === 'X' ? 0 : 90
   return { ...crownView, yaw, tilt: angle, roll: -yaw }

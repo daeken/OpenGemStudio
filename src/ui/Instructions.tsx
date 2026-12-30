@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ClipboardList, Download, Printer } from 'lucide-react'
-import { diagramCodes } from '../core/annotations'
-import { crownView, pavilionView, profileView } from '../core/camera'
+import { diagramCodes, sheetProfile } from '../core/annotations'
+import { crownView, pavilionView } from '../core/camera'
 import { download, filename } from '../core/export'
 import { indexLabel } from '../core/gear'
 import { carats, ROUGH, widthRatios } from '../core/mesh'
@@ -23,6 +23,7 @@ function additional(t: Tier, gear: number) {
 
 function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
   const { design: d, mesh } = ws
+  const [diagram, setDiagram] = useState('Crown')
   const visible = new Set(mesh.faces.map((f) => f.tier))
   const tiers = d.tiers.filter((t) => !t.hidden && (t.preform || visible.has(t.id)))
   const hidden = d.tiers.filter((t) => t.hidden)
@@ -32,12 +33,18 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
   const [w, l, h] = mesh.size.map((n) => (n * d.scale).toFixed(2))
   const directions = [
     ['Crown', crownView],
-    ['Profile', profileView],
+    ['Profile', sheetProfile(mesh.faces)],
     ['Pavilion', pavilionView],
   ] as const
   const ratios = widthRatios(mesh)
   return (
-    <article className={'sheet ' + (compact ? 'compact' : '')}>
+    <article
+      className={
+        'sheet ' +
+        (compact ? 'compact' : '') +
+        (tiers.length > 9 && tiers.length <= 13 ? ' medium' : '')
+      }
+    >
       <header className="sheet-title">
         <div>
           <h1>{d.title}</h1>
@@ -61,9 +68,16 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
         </p>
         <p>Block {d.rough.map((n) => (n * d.scale).toFixed(2)).join(' × ')} mm (W × L × H)</p>
       </div>
+      <div className="sheet-views" role="group" aria-label="Cutting diagram">
+        {directions.map(([title]) => (
+          <button key={title} aria-pressed={diagram === title} onClick={() => setDiagram(title)}>
+            {title}
+          </button>
+        ))}
+      </div>
       <section className="sheet-diagrams">
         {directions.map(([title, view]) => (
-          <figure key={title}>
+          <figure key={title} className={diagram === title ? 'current' : ''}>
             <Drawing
               mesh={mesh}
               view={view}
@@ -71,7 +85,10 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
               ring={title === 'Profile' ? 0 : d.gear}
               print
             />
-            <figcaption>{title}</figcaption>
+            <figcaption>
+              {title}
+              {title === 'Profile' && view.yaw === 180 ? ' · rear' : ''}
+            </figcaption>
           </figure>
         ))}
       </section>
@@ -106,13 +123,20 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
           <col />
         </colgroup>
         <thead>
+          {tiers.length > 12 && (
+            <tr className="sheet-key">
+              <th colSpan={6}>
+                {d.title} · {d.gear} index · {d.material.name}
+              </th>
+            </tr>
+          )}
           <tr>
-            <th>Tier</th>
-            <th>Side</th>
-            <th>Angle</th>
-            <th>Indices</th>
-            <th>Plane mm</th>
-            <th>Instruction</th>
+            <th scope="col">Tier</th>
+            <th scope="col">Side</th>
+            <th scope="col">Angle</th>
+            <th scope="col">Indices</th>
+            <th scope="col">Plane mm</th>
+            <th scope="col">Instruction</th>
           </tr>
         </thead>
         <tbody>
@@ -127,7 +151,13 @@ function Sheet({ ws, compact }: ToolProps & { compact: boolean }) {
               <td className="sheet-indices">{indexList(t, d.gear)}</td>
               <td>{(t.offset * d.scale).toFixed(4)}</td>
               <td>
-                {t.note} {additional(t, d.gear) && <strong>{additional(t, d.gear)}</strong>}
+                {t.note}
+                {additional(t, d.gear) && (
+                  <strong>
+                    {t.note ? ' · ' : ''}
+                    {additional(t, d.gear)}
+                  </strong>
+                )}
               </td>
             </tr>
           ))}

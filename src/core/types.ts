@@ -26,9 +26,17 @@ export interface Material {
   density: number
 }
 
-export type Lighting = 'Studio' | 'Daylight' | 'Random' | 'Angle rings' | 'Isometric' | 'Cosine'
+export type Lighting =
+  'Studio' | 'Daylight' | 'Random' | 'Angle rings' | 'Isometric' | 'Cosine' | 'Panorama'
+export interface Panorama {
+  /** Base64-encoded, packed 256 × 128 RGB panorama in sRGB. */
+  rgb: string
+  rotation: number
+  exposure: number
+}
 export interface RenderOptions {
   lighting: Lighting
+  panorama?: Panorama
   background: string
   window: string
   showWindow: boolean
@@ -84,6 +92,8 @@ export interface View {
   yaw: number
   tilt: number
   zoom: number
+  /** Screen-space navigation only. Saved images still frame the whole gem. */
+  pan?: [number, number]
   perspective?: boolean
   roll?: number
 }

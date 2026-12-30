@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { indexInput, indexLabel, normalize } from '../core/gear'
+import { faceArea } from '../core/mesh'
 import { approx, clean, mod, TAU } from '../core/math'
 import { Field, IconButton, Slider, Stepper } from './controls'
 import { SideIcon } from './Sequence'
@@ -195,15 +196,18 @@ function MobilePreview({ ws }: { ws: Workspace }) {
 function ManualIndices({ ws }: { ws: Workspace }) {
   return (
     <div className="manual-indices stack">
-      <Field label="Custom indices">
-        <textarea
-          aria-label="Custom indices"
-          value={ws.cut.input}
-          placeholder="96 12 24 36 48 60 72 84"
-          onChange={(e) => ws.update({ input: e.target.value })}
-          rows={4}
-        />
-      </Field>
+      <div className="cut-split">
+        <Field label="Custom indices">
+          <textarea
+            aria-label="Custom indices"
+            value={ws.cut.input}
+            placeholder="96 12 24 36 48 60 72 84"
+            onChange={(e) => ws.update({ input: e.target.value })}
+            rows={4}
+          />
+        </Field>
+        {ws.panel === 'editor' && <MobilePreview key={ws.cut.side} ws={ws} />}
+      </div>
       <p>Separate positions with spaces, commas or hyphens. Fractional indices are allowed.</p>
       <button className="btn" onClick={() => ws.update({ manual: false })}>
         Use symmetry
@@ -212,23 +216,10 @@ function ManualIndices({ ws }: { ws: Workspace }) {
   )
 }
 
-export function Editor({ ws }: { ws: Workspace }) {
-  const { design, cut, original, result, update, picking, setPicking, facet } = ws
-  const [fine, setFine] = useState<'angle' | 'depth' | null>(null)
-  const [center, setCenter] = useState(0)
-  const lockCount = cut.locks.length
-  const { gear } = design
-  const jump = result.next
-  const fractional = gear % cut.symmetry !== 0
-  const setFineFor = (key: 'angle' | 'depth') => {
-    setCenter(result[key])
-    setFine(fine === key ? null : key)
-  }
-  function addMeet() {
-    setPicking(!picking)
-    ws.setPanel(null)
-    ws.setSpin(false)
-  }
+export function FacetTools({ ws }: { ws: Workspace }) {
+  const { original, facet, design } = ws
+  if (!original || !facet) return null
+  const { gear, scale } = design
   function removeFacet() {
     if (!original || !facet) return
     if (original.indices.length === 1) {
@@ -240,8 +231,62 @@ export function Editor({ ws }: { ws: Workspace }) {
       frosted: original.frosted.filter((i) => i !== facet.index),
     })
   }
+
+  const label =
+    original.angle === 0
+      ? original.side === 'Crown'
+        ? 'Table'
+        : 'Culet'
+      : 'Index ' + indexLabel(facet.index, gear)
   return (
-    <aside className={'editor side-pane ' + (ws.panel === 'editor' ? 'mobile-open' : '')}>
+    <div className="facet-tools">
+      <div className="facet-details" title={original.label + ' · ' + label}>
+        <b>
+          <MousePointer2 /> {original.label} · {label}
+        </b>
+        <span>{(faceArea(facet) * scale * scale).toFixed(3)} mm²</span>
+      </div>
+      <IconButton
+        title={facet.frosted ? 'Polish facet' : 'Frost facet'}
+        aria-pressed={facet.frosted}
+        onClick={() =>
+          ws.patchTier(original.id, {
+            frosted: facet.frosted
+              ? original.frosted.filter((i) => i !== facet.index)
+              : [...original.frosted, facet.index],
+          })
+        }
+      >
+        <Snowflake />
+      </IconButton>
+      <IconButton title="Delete facet" onClick={removeFacet}>
+        <Trash2 />
+      </IconButton>
+      <IconButton title="Deselect facet" onClick={() => ws.setFacet(null)}>
+        <X />
+      </IconButton>
+    </div>
+  )
+}
+
+export function Editor({ ws }: { ws: Workspace }) {
+  const { design, cut, result, update, picking, facet } = ws
+  const [fine, setFine] = useState<'angle' | 'depth' | null>(null)
+  const lockCount = cut.locks.length
+  const { gear } = design
+  const jump = result.next
+  const fractional = gear % cut.symmetry !== 0
+  const setFineFor = (key: 'angle' | 'depth') => {
+    setFine(fine === key ? null : key)
+  }
+  return (
+    <aside
+      className={
+        'editor side-pane ' +
+        (ws.panel === 'editor' ? 'mobile-open' : '') +
+        (ws.wideTools && !picking ? ' floating-editor' : '')
+      }
+    >
       <div className="pane-header">
         <h2>
           <SlidersHorizontal />
@@ -254,8 +299,11 @@ export function Editor({ ws }: { ws: Workspace }) {
           </button>
           <IconButton
             title="Close controls"
-            className="mobile-only"
-            onClick={() => ws.setPanel(null)}
+            className="mobile-only close-controls"
+            onClick={() => {
+              ws.setPanel(null)
+              ws.setWideTools(false)
+            }}
           >
             <X />
           </IconButton>
@@ -358,8 +406,9 @@ export function Editor({ ws }: { ws: Workspace }) {
                   icon={isAngle ? <TriangleRight /> : <Layers />}
                   unit={isAngle ? '°' : '%'}
                   value={value}
-                  min={f ? Math.max(0, center - 0.5) : 0}
-                  max={f ? Math.min(max, center + 0.5) : max}
+                  min={0}
+                  max={max}
+                  fine={f && !locked}
                   step={f ? 0.001 : 0.01}
                   digits={f ? 3 : 2}
                   onChange={onChange}
@@ -401,7 +450,7 @@ export function Editor({ ws }: { ws: Workspace }) {
               className="btn"
               disabled={lockCount >= 2}
               aria-pressed={picking}
-              onClick={addMeet}
+              onClick={ws.toggleMeet}
             >
               <Crosshair />
               {picking ? 'Cancel' : 'Add meet'}
@@ -425,36 +474,10 @@ export function Editor({ ws }: { ws: Workspace }) {
               Clear {lockCount} {lockCount > 1 ? 'meets' : 'meet'}
             </button>
           )}
-          {facet && original && (
-            <div className="facet-tools">
-              <span>
-                <MousePointer2 />
-                Facet {indexLabel(facet.index, gear)}
-              </span>
-              <IconButton
-                title={facet.frosted ? 'Polish facet' : 'Frost facet'}
-                aria-pressed={facet.frosted}
-                onClick={() =>
-                  ws.patchTier(original.id, {
-                    frosted: facet.frosted
-                      ? original.frosted.filter((i) => i !== facet.index)
-                      : [...original.frosted, facet.index],
-                  })
-                }
-              >
-                <Snowflake />
-              </IconButton>
-              <IconButton title="Delete facet" onClick={removeFacet}>
-                <Trash2 />
-              </IconButton>
-              <IconButton title="Deselect facet" onClick={() => ws.setFacet(null)}>
-                <X />
-              </IconButton>
-            </div>
-          )}
         </div>
       </div>
       <div className="commit-area">
+        {facet && !picking && <FacetTools ws={ws} />}
         {cut.dirty && result.error && (
           <p className="warning" role="status">
             {result.error}

@@ -23,6 +23,7 @@ interface NumericProps {
   className?: string
   integer?: boolean
   wheel?: boolean
+  fine?: boolean
 }
 
 /** Hold transient text ("", "-", "4.") locally instead of corrupting
@@ -129,14 +130,40 @@ export function Stepper(props: NumericProps) {
 export function Range({
   label,
   value,
-  min = 0,
-  max = 100,
+  min: lower = 0,
+  max: upper = 100,
   step = 0.01,
   onChange,
   disabled,
   className,
   wheel = false,
+  fine = false,
 }: NumericProps) {
+  // Keep the adjustment interval fixed during a drag. On release the current
+  // position becomes the center for the next fine movement.
+  const [held, setHeld] = useState<number | null>(null)
+  const center = clamp(held ?? value, lower, upper)
+  const min = fine ? Math.max(lower, clean(center - 0.5, 9)) : lower
+  const max = fine ? Math.min(upper, clean(center + 0.5, 9)) : upper
+  useEffect(() => {
+    if (held === null) return
+    // Firefox computes its final input on mouseup, after pointerup. Keep
+    // the old bounds for that event too, or the last delta is applied twice.
+    let timer: number | undefined
+    const release = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHeld(null), 0)
+    }
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('blur', release)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('blur', release)
+    }
+  }, [held])
   const track = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const el = track.current
@@ -154,6 +181,9 @@ export function Range({
   return (
     <input
       ref={track}
+      onPointerDown={(e) => {
+        if (fine && e.isPrimary) setHeld(value)
+      }}
       title={wheel ? 'Scroll to adjust. Hold Shift for larger steps.' : undefined}
       className={'range ' + (className || '')}
       type="range"

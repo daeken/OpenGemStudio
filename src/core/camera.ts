@@ -1,4 +1,4 @@
-import { add, dot, mul, RAD, sub, type Vec } from './math'
+import { add, clamp, dot, mul, RAD, sub, type Vec } from './math'
 import type { Face, Mesh, Plane, View } from './types'
 
 export const crownView: View = { yaw: 0, tilt: 0, zoom: 1 }
@@ -96,4 +96,29 @@ export function screenSize(mesh: Mesh, frame: Frame) {
     2 * Math.max(...p.map((v) => Math.abs(v[0]))),
     2 * Math.max(...p.map((v) => Math.abs(v[1]))),
   ]
+}
+export type ScreenPoint = [number, number]
+
+/** Keep the point beneath the cursor (or pinch center) stationary as the
+ * viewport scales. Constrain the edges so that zooming out always recenters. */
+export function navigate(
+  view: View,
+  extent: ScreenPoint,
+  zoom: number,
+  anchor: ScreenPoint = [0, 0],
+  shift: ScreenPoint = [0, 0],
+): View {
+  const next = clamp(zoom, 0.4, 5)
+  if (next <= 1) return { ...view, zoom: next, pan: undefined }
+  const scale = next / view.zoom
+  const pan = extent.map((radius, i) => {
+    const bound = radius * (next - 1)
+    const last = clamp(
+      view.pan?.[i] ?? 0,
+      -radius * Math.max(0, view.zoom - 1),
+      radius * Math.max(0, view.zoom - 1),
+    )
+    return clamp(anchor[i] + (last - anchor[i]) * scale + shift[i], -bound, bound)
+  }) as ScreenPoint
+  return { ...view, zoom: next, pan }
 }

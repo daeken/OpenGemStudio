@@ -121,6 +121,12 @@ export function* triangles(face: Face): Generator<[Vec, Vec, Vec]> {
     yield [face.points[0], face.points[i], face.points[i + 1]]
 }
 
+export function faceArea(face: Face) {
+  let area = 0
+  for (const [a, b, c] of triangles(face)) area += length(cross(sub(b, a), sub(c, a))) / 2
+  return area
+}
+
 function measure(faces: Face[]): Mesh | null {
   if (faces.length < 4) return null
   const unique = new Set<Vec>()

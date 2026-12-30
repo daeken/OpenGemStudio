@@ -1157,11 +1157,53 @@ button[aria-pressed='true'].btn {
   align-items: center;
   color: var(--sub);
 }
-.facet-tools span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.facet-details {
   flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+.facet-details b {
+  display: block;
+  color: var(--fg);
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.facet-details b svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+.facet-details span {
+  font: 11px var(--mono);
+  color: var(--sub);
+}
+.commit-area .facet-tools {
+  margin-bottom: 10px;
+}
+.floating-facet {
+  position: absolute;
+  top: 67px;
+  left: 18px;
+  width: min(280px, 90%);
+  padding: 9px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.stone.inspecting[data-style='Render'] .surface.active {
+  stroke: var(--accent);
+  fill: color-mix(in srgb, var(--accent), transparent 81%);
+  stroke-width: 2.5;
+}
+.stone.inspecting[data-style='Render'] .surface.highlight {
+  stroke: white;
+  stroke-width: 3.2;
+  fill: color-mix(in srgb, var(--accent), transparent 55%);
 }
 .commit-area {
   margin-top: auto;
@@ -1263,9 +1305,25 @@ button[aria-pressed='true'].btn {
   background-color: var(--view-bg);
   background-image: radial-gradient(ellipse at 51% 48%, #6e96b71b, transparent 73%);
 }
-:root[data-theme='Light'] .stage {
-  background-color: #e7edf2;
-  background-image: radial-gradient(ellipse at 51% 48%, #fff8, transparent 75%);
+.stage.light-backdrop {
+  background-image: radial-gradient(ellipse at 51% 48%, #fff4, transparent 75%);
+}
+.stage.contrast-tools :is(.orient, .view-actions, .diagrams-toggle) {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 4px #0002;
+}
+.stage.light-backdrop .orbit {
+  --bright: color-mix(in srgb, var(--accent) 39%, #002823);
+  --text: #23364a;
+  --sub: #526577;
+  --muted: #637586;
+}
+.stage.dark-backdrop .orbit {
+  --bright: var(--accent);
+  --text: #e1eaf3;
+  --sub: #bdcdda;
+  --muted: #8a98aa;
 }
 .stage.gridded:before {
   position: absolute;
@@ -1302,10 +1360,13 @@ button[aria-pressed='true'].btn {
   -webkit-user-select: none;
   flex-shrink: 0;
 }
+.orbit.panning:not(.moving) {
+  cursor: move;
+}
 .orbit > .stone {
   position: absolute;
-  left: 50%;
-  top: 49%;
+  left: calc(50% + var(--pan-x, 0px));
+  top: calc(49% + var(--pan-y, 0px));
   transform: translate(-50%, -50%);
 }
 .stone canvas,
@@ -1955,6 +2016,9 @@ button[aria-pressed='true'].btn {
   .view-actions .icon-button {
     width: 26px;
   }
+  .view-bottom .icon-button {
+    width: 28px;
+  }
   .view-bottom {
     gap: 0;
     padding: 3px;
@@ -2415,5 +2479,82 @@ button[aria-pressed='true'].btn {
     font-size: 12px;
     gap: 4px;
     padding-left: 8px;
+  }
+}
+.wide .diagrams-toggle {
+  display: none;
+}
+.expanded-actions {
+  display: none;
+}
+@media (min-width: 941px) {
+  .wide .expanded-actions {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    top: 67px;
+    right: 18px;
+    padding: 3px 5px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    gap: 3px;
+    border-radius: 9px;
+  }
+  .expanded-actions .btn {
+    min-height: 32px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .expanded-actions i {
+    height: 16px;
+    width: 1px;
+    background: var(--edge);
+  }
+  .wide .workspace .floating-editor {
+    display: flex;
+    position: absolute;
+    inset: 66px 17px 12px auto;
+    width: clamp(260px, 22vw, 300px);
+    max-height: 780px;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow);
+  }
+  .wide .floating-editor .facet-tools {
+    display: none;
+  }
+  .floating-editor .close-controls {
+    display: flex;
+  }
+  .floating-editor .pane-header {
+    min-height: 47px;
+    padding-inline: 14px 9px;
+  }
+  .floating-editor .pane-header h2 {
+    font-size: 14px;
+  }
+  .floating-editor .editor-scroll {
+    padding: 0 14px 8px;
+  }
+  .floating-editor .gear-section {
+    padding-top: 11px;
+  }
+  .floating-editor .mast {
+    gap: 10px;
+    margin-top: 13px;
+    padding-top: 11px;
+  }
+  .floating-editor .commit-area {
+    padding: 10px 14px;
+  }
+  .floating-editor .commit-area .btn {
+    height: 35px;
+  }
+  .floating-editor .gear-dial {
+    width: min(160px, 23dvh);
+  }
+  .floating-editor .dial-wrap {
+    margin-block: 6px 9px;
   }
 }

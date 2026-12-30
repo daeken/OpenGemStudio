@@ -42,6 +42,8 @@ export const lights: Lighting[] = [
   'Isometric',
   'Cosine',
 ]
+export const availableLights = (render: RenderOptions): Lighting[] =>
+  render.panorama ? [...lights, 'Panorama'] : lights
 export const defaultRender: RenderOptions = {
   lighting: 'Studio',
   background: '#11161d',
@@ -239,6 +241,93 @@ function fan(sides: number, name: string, stone: string): Design {
   }
 }
 
+interface Boundary {
+  i: number
+  r: number
+}
+
+/** Each input is a supporting line on the girdle, specified by a tooth
+ * and its distance from the axis. The first two facet families converge
+ * above and below the same polygon. Star facets start on its corner ribs. */
+function pointed(
+  title: string,
+  stone: string,
+  boundary: Boundary[],
+  pavilion: number,
+  rough: Vec,
+): Design {
+  const g = 0.018,
+    crown = 0.385,
+    star = 0.21,
+    shoulder = 0.8
+  const outline = [...boundary].sort((a, b) => a.i - b.i)
+  const corners = outline.map(({ i, r }, j) => {
+    const next = outline[(j + 1) % outline.length]
+    const half = ((next.i + 96 - i) % 96) / 2
+    return { i: (i + half) % 96, r: (r + next.r) / (2 * Math.cos((half * TAU) / 96)) }
+  })
+  const tiers: Tier[] = []
+  function family(
+    prefix: string,
+    side: Side,
+    lines: Boundary[],
+    height: number,
+    apex: number,
+    note: string,
+  ) {
+    const groups = new Map<string, Tier>()
+    for (const { i, r } of lines) {
+      const key = r.toFixed(9)
+      const angle = height ? Math.atan2(height, r) / RAD : 90
+      const offset = height ? apex * cos(angle) : r
+      if (!groups.has(key)) {
+        const label = prefix + (groups.size + 1)
+        const face = tier(label, side, angle, offset, 1, i, note)
+        face.indices = []
+        groups.set(key, face)
+      }
+      groups.get(key)!.indices.push(i)
+    }
+    for (const t of groups.values()) {
+      t.indices.sort((a, b) => a - b)
+      tiers.push(t)
+    }
+  }
+  family('G', 'Pavilion', outline, 0, 0, 'Form the outline at the listed offset.')
+  family('P', 'Pavilion', outline, pavilion, g + pavilion, 'Meet at the common tip.')
+  family('C', 'Crown', outline, crown, g + crown, 'Keep the girdle even.')
+  family(
+    'S',
+    'Crown',
+    corners,
+    star,
+    g + crown * (1 - shoulder) + star * shoulder,
+    'Cut the upper facets along the crown ribs.',
+  )
+  tiers.push(tier('T', 'Crown', 0, g + 0.135, 1, 0, 'Level the table across the upper facets.'))
+  return { ...blank(), title, material: preset(stone), rough, tiers }
+}
+
+function arcOutline(pear: boolean): Boundary[] {
+  const shoulder = pear ? [0, 6, 12, 18, 24, 28, 33, 38] : [9, 14, 19, 24, 29, 34, 39]
+  const positions = [...shoulder, ...shoulder.filter((i) => i !== 0).map((i) => 96 - i)]
+  return positions.map((i) => {
+    const phase = (i * TAU) / 96
+    const r = pear && Math.cos(phase) >= -1e-8 ? 0.5 : 0.975 - 0.475 * Math.abs(Math.sin(phase))
+    return { i, r }
+  })
+}
+
+const triangle = Array.from({ length: 12 }, (_, j) => {
+  const i = Math.floor(j / 4) * 32 + [0, 7, 16, 25][j % 4]
+  return { i, r: [0.435, 0.475, 0.54, 0.475][j % 4] }
+})
+const cushion = Array.from({ length: 16 }, (_, j) => {
+  const i = j * 6
+  const phase = (i * TAU) / 96
+  return { i, r: 0.24 + 0.26 * (Math.abs(Math.sin(phase)) + Math.abs(Math.cos(phase))) }
+})
+
 export const examples: Design[] = [
   brilliant(),
   { ...brilliant(6), title: 'Hexa Brilliant', material: preset('Amethyst') },
@@ -248,4 +337,8 @@ export const examples: Design[] = [
   fan(6, 'Honeycomb', 'Citrine'),
   { ...scaleOutline(stepCut(), 1, 1.42), title: 'Long Octagon', material: preset('Spinel') },
   fan(12, 'Dodecagon', 'Ruby'),
+  pointed('Pear Fan', 'Peridot', arcOutline(true), 0.48, [1.15, 2.0, 1.2]),
+  pointed('Marquise', 'Cubic zirconia', arcOutline(false), 0.495, [1.15, 2, 1.2]),
+  pointed('Trilliant', 'Garnet · pyrope', triangle, 0.44, [1.45, 1.45, 1.2]),
+  pointed('Cushion', 'Topaz', cushion, 0.505, [1.2, 1.2, 1.25]),
 ]
