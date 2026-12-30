@@ -1,138 +1,379 @@
 import { useEffect, useRef } from 'react'
 import {
-  ArrowDownUp, ArrowUpFromLine, BookOpen, Box, Calculator, ChartNoAxesCombined, Check, CheckCheck, ChevronDown, CircleHelp, CirclePlay, ClipboardList,
-  CloudOff, Cog, FileJson, FilePlus2, FlipHorizontal, FolderOpen, Gem, Grid2X2, History, Image, Info, Layers3, Library, Lightbulb, Menu as Bars, Move3D, Orbit, Pencil, Printer, Redo2, RotateCcw, Ruler, Save, Scale3d, Settings, Shapes, SlidersHorizontal, StretchHorizontal, Sun, Undo2, Video
+  ArrowDownUp,
+  ArrowUpFromLine,
+  BookOpen,
+  Box,
+  Calculator,
+  ChartNoAxesCombined,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  CircleHelp,
+  CirclePlay,
+  ClipboardList,
+  CloudOff,
+  Cog,
+  FileJson,
+  FilePlus2,
+  FlipHorizontal,
+  FolderOpen,
+  Gem,
+  Grid2X2,
+  History,
+  Image,
+  Info,
+  Layers3,
+  Library,
+  Lightbulb,
+  Menu as Bars,
+  Move3D,
+  Orbit,
+  Pencil,
+  Printer,
+  Redo2,
+  RotateCcw,
+  Ruler,
+  Save,
+  Scale3d,
+  Settings,
+  Shapes,
+  SlidersHorizontal,
+  StretchHorizontal,
+  Sun,
+  Undo2,
+  Video,
 } from 'lucide-react'
 import { carats } from '../core/mesh'
 import { IconButton, Menu, type MenuItems } from './controls'
 import type { Workspace } from './workspace'
 
-export const transforms=['Tangent ratio','Resize girdle','Scale outline','Rotate by index','Reverse indices','Flip crown and pavilion']
-const transformIcons=[Scale3d,StretchHorizontal,Move3D,RotateCcw,FlipHorizontal,ArrowDownUp]
+export const transforms = [
+  'Tangent ratio',
+  'Resize girdle',
+  'Scale outline',
+  'Rotate by index',
+  'Reverse indices',
+  'Flip crown and pavilion',
+]
+const transformIcons = [Scale3d, StretchHorizontal, Move3D, RotateCcw, FlipHorizontal, ArrowDownUp]
 
-export function Header({ws}:{ws:Workspace}){
-  const {open,undo,redo,save,design,loadFile,tool}=ws
-  const file=useRef<HTMLInputElement>(null)
-  const browse=()=>file.current?.click()
-  const command=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl+'
-  const fileItems:MenuItems=[
-    {label:'New design',shortcut:command+'N',icon:<FilePlus2/>,action:()=>open('new')},
-    {label:'Open project…',shortcut:command+'O',icon:<FolderOpen/>,action:browse},
-    {label:'Design library',icon:<Library/>,action:()=>open('library')},
-    null,{label:'Save project…',shortcut:command+'S',icon:<Save/>,action:save},
-    {label:'Design details',icon:<Pencil/>,action:()=>open('info')},
-    {label:'Cutting instructions',icon:<ClipboardList/>,action:()=>open('instructions')},
-    {label:'Print / PDF',shortcut:command+'P',icon:<Printer/>,action:()=>open('instructions')},
-  ]
-  const editItems:MenuItems=[
-    {label:'Undo',icon:<Undo2/>,shortcut:command+'Z',action:undo,disabled:!ws.canUndo},
-    {label:'Redo',icon:<Redo2/>,shortcut:command+'⇧Z',action:redo,disabled:!ws.canRedo},
+export function Header({ ws }: { ws: Workspace }) {
+  const { open, undo, redo, save, design, loadFile, tool } = ws
+  const file = useRef<HTMLInputElement>(null)
+  const browse = () => file.current?.click()
+  const command =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
+  const fileItems: MenuItems = [
+    {
+      label: 'New design',
+      shortcut: command + 'N',
+      icon: <FilePlus2 />,
+      action: () => open('new'),
+    },
+    { label: 'Open project…', shortcut: command + 'O', icon: <FolderOpen />, action: browse },
+    { label: 'Design library', icon: <Library />, action: () => open('library') },
     null,
-    {label:'Starting rough',icon:<Box/>,action:()=>open('rough')},
-    {label:'Change index gear',icon:<Cog/>,action:()=>open('gear')},
-    ...transforms.map((label,i)=>{const Icon=transformIcons[i];return {label,icon:<Icon/>,action:()=>ws.transform(label),disabled:!design.tiers.length}}),
-    null,{label:'Preferences',icon:<Settings/>,action:()=>open('preferences')}
+    { label: 'Save project…', shortcut: command + 'S', icon: <Save />, action: save },
+    { label: 'Design details', icon: <Pencil />, action: () => open('info') },
+    { label: 'Cutting instructions', icon: <ClipboardList />, action: () => open('instructions') },
+    {
+      label: 'Print / PDF',
+      shortcut: command + 'P',
+      icon: <Printer />,
+      action: () => open('instructions'),
+    },
   ]
-  const viewItems:MenuItems=[
-    {label:ws.wide?'Restore workspace':'Expand viewport',icon:<Move3D/>,action:()=>ws.setWide(!ws.wide),shortcut:'F'},
-    {label:'Cutting instructions',icon:<ClipboardList/>,action:()=>open('instructions')},
-    {label:'Material and lighting',icon:<Sun/>,action:()=>open('material')},
-    null,{label:'Dot grid',icon:ws.showGrid?<Check/>:<Grid2X2/>,action:()=>ws.setShowGrid(!ws.showGrid)},
-    {label:'Facet outlines',icon:ws.showEdges?<Check/>:<Shapes/>,action:()=>ws.setShowEdges(!ws.showEdges)},
-    {label:'Cutting diagrams',icon:ws.showDiagrams?<Check/>:<Layers3/>,action:()=>ws.setShowDiagrams(!ws.showDiagrams)},
-    {label:'Auto rotate',icon:ws.spin?<Check/>:<Orbit/>,action:()=>ws.setSpin(!ws.spin)}
+  const editItems: MenuItems = [
+    {
+      label: 'Undo',
+      icon: <Undo2 />,
+      shortcut: command + 'Z',
+      action: undo,
+      disabled: !ws.canUndo,
+    },
+    {
+      label: 'Redo',
+      icon: <Redo2 />,
+      shortcut: command + '⇧Z',
+      action: redo,
+      disabled: !ws.canRedo,
+    },
+    null,
+    { label: 'Starting rough', icon: <Box />, action: () => open('rough') },
+    { label: 'Change index gear', icon: <Cog />, action: () => open('gear') },
+    ...transforms.map((label, i) => {
+      const Icon = transformIcons[i]
+      return {
+        label,
+        icon: <Icon />,
+        action: () => ws.transform(label),
+        disabled: !design.tiers.length,
+      }
+    }),
+    null,
+    { label: 'Preferences', icon: <Settings />, action: () => open('preferences') },
   ]
-  const toolItems:MenuItems=[
-    {label:'Cutting assistant',icon:<CirclePlay/>,action:()=>open('assistant'),disabled:!design.tiers.length},
-    {label:'Size and yield',icon:<Calculator/>,action:()=>open('yield')},
-    {label:'Tilt performance',icon:<ChartNoAxesCombined/>,action:()=>open('tilt')},
-    {label:'Manual optimizer',icon:<Grid2X2/>,action:()=>open('optimizer'),disabled:!design.tiers.length},
-    {label:'Light paths',icon:<Lightbulb/>,action:()=>open('paths')},
-    null,{label:'Material and lighting',icon:<Gem/>,action:()=>open('material')},
+  const viewItems: MenuItems = [
+    {
+      label: ws.wide ? 'Restore workspace' : 'Expand viewport',
+      icon: <Move3D />,
+      action: () => ws.setWide(!ws.wide),
+      shortcut: 'F',
+    },
+    { label: 'Cutting instructions', icon: <ClipboardList />, action: () => open('instructions') },
+    { label: 'Material and lighting', icon: <Sun />, action: () => open('material') },
+    null,
+    {
+      label: 'Dot grid',
+      icon: ws.showGrid ? <Check /> : <Grid2X2 />,
+      action: () => ws.setShowGrid(!ws.showGrid),
+    },
+    {
+      label: 'Facet outlines',
+      icon: ws.showEdges ? <Check /> : <Shapes />,
+      action: () => ws.setShowEdges(!ws.showEdges),
+    },
+    {
+      label: 'Cutting diagrams',
+      icon: ws.showDiagrams ? <Check /> : <Layers3 />,
+      action: () => ws.setShowDiagrams(!ws.showDiagrams),
+    },
+    {
+      label: 'Auto rotate',
+      icon: ws.spin ? <Check /> : <Orbit />,
+      action: () => ws.setSpin(!ws.spin),
+    },
   ]
-  const helpItems:MenuItems=[
-    {label:'Studio guide',icon:<BookOpen/>,action:()=>open('help'),shortcut:'?'},
-    {label:'About OpenGemStudio',icon:<Info/>,action:()=>open('about')},
+  const toolItems: MenuItems = [
+    {
+      label: 'Cutting assistant',
+      icon: <CirclePlay />,
+      action: () => open('assistant'),
+      disabled: !design.tiers.length,
+    },
+    { label: 'Size and yield', icon: <Calculator />, action: () => open('yield') },
+    { label: 'Tilt performance', icon: <ChartNoAxesCombined />, action: () => open('tilt') },
+    {
+      label: 'Manual optimizer',
+      icon: <Grid2X2 />,
+      action: () => open('optimizer'),
+      disabled: !design.tiers.length,
+    },
+    { label: 'Light paths', icon: <Lightbulb />, action: () => open('paths') },
+    null,
+    { label: 'Material and lighting', icon: <Gem />, action: () => open('material') },
   ]
-  const exportItems:MenuItems=[
-    {label:'Project · OGS',icon:<FileJson/>,action:save},
-    {label:'Cutting sheet · PDF',icon:<Printer/>,action:()=>open('instructions')},
-    null,{label:'Rendered image · PNG',icon:<Image/>,action:()=>ws.exportAs('Image')},
-    {label:'Animation · GIF',icon:<Video/>,action:()=>ws.exportAs('Animation')},
-    {label:'3D model',icon:<Box/>,action:()=>ws.exportAs('3D model')}
+  const helpItems: MenuItems = [
+    { label: 'Studio guide', icon: <BookOpen />, action: () => open('help'), shortcut: '?' },
+    { label: 'About OpenGemStudio', icon: <Info />, action: () => open('about') },
+  ]
+  const exportItems: MenuItems = [
+    { label: 'Project · OGS', icon: <FileJson />, action: save },
+    { label: 'Cutting sheet · PDF', icon: <Printer />, action: () => open('instructions') },
+    null,
+    { label: 'Rendered image · PNG', icon: <Image />, action: () => ws.exportAs('Image') },
+    { label: 'Animation · GIF', icon: <Video />, action: () => ws.exportAs('Animation') },
+    { label: '3D model', icon: <Box />, action: () => ws.exportAs('3D model') },
   ]
 
-  useEffect(()=>{
-    const onKey=(e:KeyboardEvent)=>{
-      if(e.defaultPrevented||tool||document.querySelector('dialog[open]'))return
-      const editing=(e.target as HTMLElement)?.matches('input,textarea,select,[contenteditable=true]')
-      const command=e.metaKey||e.ctrlKey
-      const key=e.key.toLowerCase()
-      if(key==='escape'){
-        if(ws.picking)ws.setPicking(false)
-        else if(ws.wide)ws.setWide(false)
-        else if(ws.cut.dirty)ws.reset()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || tool || document.querySelector('dialog[open]')) return
+      const editing = (e.target as HTMLElement)?.matches(
+        'input,textarea,select,[contenteditable=true]',
+      )
+      const command = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+      if (key === 'escape') {
+        if (ws.picking) ws.setPicking(false)
+        else if (ws.wide) ws.setWide(false)
+        else if (ws.cut.dirty) ws.reset()
         else ws.setPanel(null)
         return
       }
-      if(command){
-        if(key==='s'){e.preventDefault();save()}
-        if(key==='o'){e.preventDefault();browse()}
-        if(key==='p'){e.preventDefault();open('instructions')}
-        if(key==='n'){e.preventDefault();open('new')}
-        if(editing)return
-        if(key==='z'){e.preventDefault();if(e.shiftKey)redo();else undo()}
-        if(key==='y'){e.preventDefault();redo()}
-      }else if(!editing){
-        if(key==='?')open('help')
-        if(key==='f')ws.setWide(!ws.wide)
-        if(key==='enter'&&ws.cut.dirty&&!ws.result.error&&!(e.target as HTMLElement)?.closest('button'))ws.apply()
-        if(key==='delete'&&ws.cut.id)open('delete')
+      if (command) {
+        if (key === 's') {
+          e.preventDefault()
+          save()
+        }
+        if (key === 'o') {
+          e.preventDefault()
+          browse()
+        }
+        if (key === 'p') {
+          e.preventDefault()
+          open('instructions')
+        }
+        if (key === 'n') {
+          e.preventDefault()
+          open('new')
+        }
+        if (editing) return
+        if (key === 'z') {
+          e.preventDefault()
+          if (e.shiftKey) redo()
+          else undo()
+        }
+        if (key === 'y') {
+          e.preventDefault()
+          redo()
+        }
+      } else if (!editing) {
+        if (key === '?') open('help')
+        if (key === 'f') ws.setWide(!ws.wide)
+        if (
+          key === 'enter' &&
+          ws.cut.dirty &&
+          !ws.result.error &&
+          !(e.target as HTMLElement)?.closest('button')
+        )
+          ws.apply()
+        if (key === 'delete' && ws.cut.id) open('delete')
       }
     }
-    window.addEventListener('keydown',onKey)
-    return ()=>window.removeEventListener('keydown',onKey)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   })
-  const menus=[['File',fileItems],['Edit',editItems],['View',viewItems],['Tools',toolItems],['Help',helpItems]] as const
-  return <header className="app-header">
-    <div className="brand"><img src="./gem.svg" alt="" width="32" height="32"/><span>OpenGemStudio</span></div>
-    <nav className="desktop-menu">{menus.map(([label,items])=><Menu key={label} label={label} items={items}/>)}</nav>
-    <div className="compact-menu"><Menu label="Main menu" trigger={<Bars/>} className="icon-button" items={[...fileItems,null,...toolItems,null,...editItems,null,...viewItems.filter(i=>i&&!fileItems.some(f=>f?.label===i.label)&&!toolItems.some(t=>t?.label===i.label)),null,...helpItems]}/></div>
-    <div className="title-wrap"><button className="project-title" title="Edit design details" onClick={()=>open('info')}><span>{design.title}</span><Pencil/></button></div>
-    <div className="header-right">
-      <div className="history-actions">
-        <IconButton title="Undo" onClick={undo} disabled={!ws.canUndo}><Undo2/></IconButton>
-        <IconButton title="Redo" onClick={redo} disabled={!ws.canRedo}><Redo2/></IconButton>
+  const menus = [
+    ['File', fileItems],
+    ['Edit', editItems],
+    ['View', viewItems],
+    ['Tools', toolItems],
+    ['Help', helpItems],
+  ] as const
+  return (
+    <header className="app-header">
+      <div className="brand">
+        <img src="./gem.svg" alt="" width="32" height="32" />
+        <span>OpenGemStudio</span>
       </div>
-      <IconButton title="Preferences" className="preferences" onClick={()=>open('preferences')}><Settings/></IconButton>
-      <IconButton title="Save project" className="save-btn" onClick={save}><Save/></IconButton>
-      <Menu label="Export" className="btn primary export-button" align="right" trigger={<><ArrowUpFromLine/><span>Export</span><ChevronDown/></>} items={exportItems}/>
+      <nav className="desktop-menu">
+        {menus.map(([label, items]) => (
+          <Menu key={label} label={label} items={items} />
+        ))}
+      </nav>
+      <div className="compact-menu">
+        <Menu
+          label="Main menu"
+          trigger={<Bars />}
+          className="icon-button"
+          items={[
+            ...fileItems,
+            null,
+            ...toolItems,
+            null,
+            ...editItems,
+            null,
+            ...viewItems.filter(
+              (i) =>
+                i &&
+                !fileItems.some((f) => f?.label === i.label) &&
+                !toolItems.some((t) => t?.label === i.label),
+            ),
+            null,
+            ...helpItems,
+          ]}
+        />
+      </div>
+      <div className="title-wrap">
+        <button className="project-title" title="Edit design details" onClick={() => open('info')}>
+          <span>{design.title}</span>
+          <Pencil />
+        </button>
+      </div>
+      <div className="header-right">
+        <div className="history-actions">
+          <IconButton title="Undo" onClick={undo} disabled={!ws.canUndo}>
+            <Undo2 />
+          </IconButton>
+          <IconButton title="Redo" onClick={redo} disabled={!ws.canRedo}>
+            <Redo2 />
+          </IconButton>
+        </div>
+        <IconButton title="Preferences" className="preferences" onClick={() => open('preferences')}>
+          <Settings />
+        </IconButton>
+        <IconButton title="Save project" className="save-btn" onClick={save}>
+          <Save />
+        </IconButton>
+        <Menu
+          label="Export"
+          className="btn primary export-button"
+          align="right"
+          trigger={
+            <>
+              <ArrowUpFromLine />
+              <span>Export</span>
+              <ChevronDown />
+            </>
+          }
+          items={exportItems}
+        />
+      </div>
+      <input
+        ref={file}
+        type="file"
+        hidden
+        accept=".ogs,.json,application/json"
+        aria-label="Open project file"
+        onChange={(e) => {
+          const chosen = e.currentTarget.files?.[0]
+          if (chosen) void loadFile(chosen)
+          e.currentTarget.value = ''
+        }}
+      />
+    </header>
+  )
+}
+
+export function Status({ ws }: { ws: Workspace }) {
+  const { live, design, cut } = ws
+  const [w, l, h] = live.size.map((v) => (v * design.scale).toFixed(2))
+  return (
+    <footer className="status">
+      <div className={'save-state ' + (cut.dirty || !ws.stored ? 'unsaved' : '')}>
+        {cut.dirty ? <History /> : ws.stored ? <CheckCheck /> : <CloudOff />}
+        {cut.dirty ? 'Cut preview' : ws.stored ? 'Saved locally' : 'Download to save'}
+      </div>
+      <button title="View instructions" onClick={() => ws.open('instructions')}>
+        <Shapes />
+        {live.faces.length} facets
+      </button>
+      <button title="Size and yield" onClick={() => ws.open('yield')}>
+        <Ruler />
+        {l} × {w} × {h} mm
+      </button>
+      <button title="Estimated weight" onClick={() => ws.open('yield')}>
+        <Gem />
+        {carats(live, design).toFixed(2)} ct
+      </button>
+      <div className="mouse-hint">
+        <Orbit />
+        Drag to rotate <span>·</span> Scroll to zoom
+      </div>
+      <IconButton title="Studio guide" onClick={() => ws.open('help')}>
+        <CircleHelp />
+      </IconButton>
+    </footer>
+  )
+}
+
+export function MobileNav({ ws }: { ws: Workspace }) {
+  return (
+    <div className="mobile-nav">
+      <button aria-pressed={ws.panel === 'sequence'} onClick={() => ws.setPanel('sequence')}>
+        <Layers3 />
+        Sequence
+      </button>
+      <button aria-pressed={!ws.panel} onClick={() => ws.setPanel(null)}>
+        <Gem />
+        View
+      </button>
+      <button aria-pressed={ws.panel === 'editor'} onClick={() => ws.setPanel('editor')}>
+        <SlidersHorizontal />
+        Cut
+      </button>
     </div>
-    <input ref={file} type="file" hidden accept=".ogs,.json,application/json" aria-label="Open project file" onChange={e=>{
-      const chosen=e.currentTarget.files?.[0]
-      if(chosen)void loadFile(chosen)
-      e.currentTarget.value=''
-    }}/>
-  </header>
-}
-
-export function Status({ws}:{ws:Workspace}){
-  const {live,design,cut}=ws
-  const [w,l,h]=live.size.map(v=>(v*design.scale).toFixed(2))
-  return <footer className="status">
-    <div className={'save-state '+(cut.dirty||!ws.stored?'unsaved':'')}>{cut.dirty?<History/>:ws.stored?<CheckCheck/>:<CloudOff/>}{cut.dirty?'Cut preview':ws.stored?'Saved locally':'Download to save'}</div>
-    <button title="View instructions" onClick={()=>ws.open('instructions')}><Shapes/>{live.faces.length} facets</button>
-    <button title="Size and yield" onClick={()=>ws.open('yield')}><Ruler/>{l} × {w} × {h} mm</button>
-    <button title="Estimated weight" onClick={()=>ws.open('yield')}><Gem/>{carats(live,design).toFixed(2)} ct</button>
-    <div className="mouse-hint"><Orbit/>Drag to rotate <span>·</span> Scroll to zoom</div>
-    <IconButton title="Studio guide" onClick={()=>ws.open('help')}><CircleHelp/></IconButton>
-  </footer>
-}
-
-export function MobileNav({ws}:{ws:Workspace}){
-  return <div className="mobile-nav">
-    <button aria-pressed={ws.panel==='sequence'} onClick={()=>ws.setPanel('sequence')}><Layers3/>Sequence</button>
-    <button aria-pressed={!ws.panel} onClick={()=>ws.setPanel(null)}><Gem/>View</button>
-    <button aria-pressed={ws.panel==='editor'} onClick={()=>ws.setPanel('editor')}><SlidersHorizontal/>Cut</button>
-  </div>
+  )
 }
