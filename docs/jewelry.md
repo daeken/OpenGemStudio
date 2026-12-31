@@ -92,7 +92,23 @@ The [construction code](../src/jewelry/build.ts) takes each cut’s actual facet
 
 The [studio renderer](../jewelry-renderer/studio.rs) traces reflections and refraction through a hierarchy of instanced triangle meshes. Workers draw a fast preview while the model moves and refine the result when it stops. In **Spectral**, the [mounted Pleochroma pass](../src/jewelry/spectral.ts) maps the camera into each cut’s local coordinates and composites only visible gem pixels. It traces the isolated stone. The metal still occludes it, but the spectral calculation omits light exchanged with the mounting. Gems covering fewer than 144 visible render pixels keep the studio shading. Zoom in to inspect small accents.
 
-Stone weights use volume and the cut material’s specific gravity. The initial metal estimate adds the untrimmed parts, including overlaps. The alloy presets are starting values. See [Palloys’ alloy chart](https://www.palloys.com/resources/technicalGuides/fabricatedMetalColourChart) and [specific gravities](https://www.palloys.com/resources/technicalGuides/specificGravities). Enter the actual stock density in **Details** for a better estimate.
+### Check the weight
+
+Stone weights use volume and the cut material’s specific gravity. The first metal estimate adds the untrimmed parts, including overlaps. To check a single-metal piece, multiply the fitted volume in mm³ by the density in g/cm³ and divide by 1,000. For example, **Marina** in the original Lagoon project has about 349.99 mm³ of fitted metal. At 15.9 g/cm³ the estimate is **5.56 g** before adding stones.
+
+The [studio presets](../src/jewelry/model.ts) use starting values informed by Palloys’ _Fabricated Metal Alloy Colour Chart_ and _Specific Gravities_. Composition changes the result. Compare [Kassoy’s density ranges (PDF)](https://kassoy.com/images/SC-Density_Jewelry%20Density%20Table.pdf) and [Morris & Watson’s casting alloys](https://morrisandwatson.com/casting/casting-alloy-product-information) with your supplier’s data.
+
+| Studio metal                | Starting density (g/cm³) |
+| --------------------------- | -----------------------: |
+| 18k yellow gold             |                     15.5 |
+| 18k rose gold               |                     15.3 |
+| 18k white gold              |                     15.9 |
+| Platinum 950                |                     20.0 |
+| Sterling or oxidized silver |                     10.3 |
+
+Choose the base metal first, then enter the actual stock density in **Details → Metal density**. When **Setting metal** is **Match**, the setting follows that value. A separately selected setting uses its own preset.
+
+### Check the joints
 
 **Inspect fitted metal** uses [Manifold](https://manifoldcad.org/) to join each rigid group separately and subtract the faceted seats. The net estimate assigns shared volume to the setting alloy. It counts movable groups separately. A group with more than one solid shell needs inspection. The static overlap test compares candidate pairs of solid bodies in this pose. It reports intersections over 0.00001 mm³, limits the check to 2,400 candidate pairs and marks incomplete checks. Use **Inspect overlaps** to visit up to 32 reported locations.
 
