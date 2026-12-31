@@ -1,8 +1,8 @@
 # OpenGemStudio
 
-[**Open the studio**](https://opengemstudio.com/) · [First cut](docs/guide.md) · [Supported files](docs/exchange.md) · [Gem Cut Studio comparison](docs/comparison.md) · [Optics and geometry](docs/model.md) · [Interoperability paper](https://opengemstudio.com/interoperability.pdf) · [MIT](LICENSE)
+[**Open the studio**](https://opengemstudio.com/) · [Jewelry](https://opengemstudio.com/#jewelry) · [First cut](docs/guide.md) · [Supported files](docs/exchange.md) · [Gem Cut Studio comparison](docs/comparison.md) · [Optics and geometry](docs/model.md) · [Interoperability paper](https://opengemstudio.com/interoperability.pdf) · [MIT](LICENSE)
 
-Design faceted gemstones, compare their optical behavior and make cutting sheets in a browser. All geometry, rendering and file conversion run on your device. The app works without an account, server-side processing or a paid service.
+Design faceted gemstones, compare their optical behavior and build jewelry around your cuts in a browser. All geometry, rendering and file conversion run on your device. The app works without an account, server-side processing or a paid service.
 
 [![The OpenGemStudio workbench with cutting sequence, 3D gemstone, diagrams and mast controls](docs/studio.png)](https://opengemstudio.com/)
 
@@ -15,6 +15,16 @@ Design faceted gemstones, compare their optical behavior and make cutting sheets
 5. Choose **File → Save project** to keep an editable `.ogs` copy. Drop it on the app or use **File → Open project** to resume.
 
 Start a blank in **File → New design**. **File → Design library** includes [12 examples](docs/designs.png) such as a pear, marquise, trilliant and cushion. **Help → Studio guide → Cut a round** walks through seven tiers from a blank cube. On a phone, use the bottom tabs to switch between the view, sequence and controls.
+
+## Design jewelry
+
+Choose [**Jewelry**](https://opengemstudio.com/#jewelry) to mount the current cut at its physical size. Try a three-stone ring, a pair of hoops or a necklace with several rows of draped chain. The studio includes **27 styles** across rings, pendants, earrings, bracelets, anklets, bangles and necklaces.
+
+[![Tidepool, a three-stone ring with an octagonal emerald and two cushion accents, in the jewelry editor](docs/jewelry.png)](https://opengemstudio.com/#jewelry)
+
+Open **Collection → Try examples** to see the same stone in seven pieces. Pick one to change its size, metal, setting, layout or individual stones. Use **Details → Inspect fitted metal** to examine seats and connections. Save the complete project as `.ogs`. Export images, design sheets, stone lists, a GLB scene or metal geometry. These are concept designs that need a jeweler’s review before fabrication.
+
+[Jewelry guide](docs/jewelry.md) · [See the Lagoon collection (PDF)](https://opengemstudio.com/Lagoon.pdf) · [Download the editable set (OGS)](https://opengemstudio.com/Lagoon.ogs)
 
 ## Explore pleochroism
 
@@ -39,6 +49,7 @@ In **Tools → Manual optimizer**, switch on **Pleochroma** to compare up to 81 
 | Import or export `materials.xml` and lighting PNGs             | **Tools → Material and lighting**                                      |
 | Save a GCS design with its custom light                        | **File → Export design → .gcs → Download design and light ZIP**        |
 | Export models, images and animations                           | **Export** offers OBJ, STL, DXF, PNG and GIF                           |
+| Export jewelry PNG, PDF, CSV, GLB, STL or 3MF                  | **Jewelry → Export**                                                   |
 | Transfer every editable project setting                        | **Export → Project · OGS**                                             |
 
 Keep the original when converting. A mesh has no cutting order, so reconstructed tiers are estimates. DataVue is read-only. PSDD relationships become fixed cuts. GemCad omits some finish and visibility information. Read the [format guide and loss table](docs/exchange.md) before exchanging a working design.
@@ -47,7 +58,7 @@ The [interoperability study](research/README.md) covers public samples, a deskto
 
 ## Work offline
 
-On the [hosted site](https://opengemstudio.com/), choose **Help → Download offline app**. Open the saved `OpenGemStudio.html` directly in your browser. The single file includes the studio, both WebAssembly modules, workers, fonts, the research paper and license notices. The offline copy can open a design, render a crystal, browse a collection and generate a PDF with no network connection.
+On the [hosted site](https://opengemstudio.com/), choose **Help → Download offline app**. Open the saved `OpenGemStudio.html` directly in your browser. The single file includes both studios, all four WebAssembly modules, workers, fonts, the research paper and license notices. The offline copy can open a design, render a crystal, browse a collection, fit metal around a cut and generate a PDF with no network connection.
 
 Use **Export → Project · OGS** to move work between the hosted and offline copies. Each has separate local storage. If you used the former GitHub Pages address, export projects from an open tab there before refreshing and open the `.ogs` files on opengemstudio.com. Some browsers disable storage for local files. **Design library → Recent** keeps up to 16 recovery copies when storage is available. If another tab saves a conflicting edit, the studio keeps your changes in a separate copy. Download important projects before clearing site data or leaving a private session.
 
@@ -79,6 +90,18 @@ npm run test:e2e
 ```
 
 The build runs a strict TypeScript check. The browser suite exercises editing, file round trips, downloads, optical tools, printing, phone layouts and offline use in Chromium, WebKit and Firefox. The multitouch test uses Chromium's input driver. Local file handles use an in-memory stand-in so tests never overwrite personal files. Set `STUDIO_URL` to a deployed site ending in a slash to test it. [Optional larger studies](research/README.md) run separately.
+
+### Rebuild the jewelry renderer
+
+The [jewelry preview engine](jewelry-renderer/lib.rs) uses the Rust standard library. The compiled [WebAssembly module](src/jewelry/jewelry_bg.wasm) is checked in. To rebuild it after changing Rust code, use the same toolchain and target as the optical modules.
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+RUSTUP_TOOLCHAIN=1.100.1 npm run jewelry
+npm test
+```
+
+[Manifold](https://manifoldcad.org/) provides solid operations in a separate worker. The tests include all default styles, checks for open mesh edges, static interference tests, print layouts and offline downloads.
 
 ### Rebuild the optical modules
 

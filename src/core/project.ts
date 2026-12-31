@@ -1,3 +1,4 @@
+import { parseBook } from '../jewelry/parse'
 import { lights } from './designs'
 import { skyLength } from './panorama'
 import { approx } from './math'
@@ -256,6 +257,7 @@ export function parseDesign(raw: unknown): Design {
 }
 function parseBody(raw: unknown, allowPreform: boolean): Design {
   const d = object(raw)
+  ensure(allowPreform || d.jewelry === undefined, 'nested project')
   const gear = num(d.gear, 'index gear', 3, limits.gear, true)
   ensure(Array.isArray(d.rough) && d.rough.length === 3, 'rough dimensions')
   const [x, y, z] = d.rough.map((i) => num(i, 'rough dimension', 0.001, 1000))
@@ -273,6 +275,7 @@ function parseBody(raw: unknown, allowPreform: boolean): Design {
     ...(d.details !== undefined && { details: parseDetails(d.details) }),
     ...(d.exchange !== undefined && { exchange: parseExchange(d.exchange, allowPreform) }),
     ...(d.spectrum !== undefined && { spectrum: parseSpectrum(d.spectrum) }),
+    ...(d.jewelry !== undefined && { jewelry: parseBook(d.jewelry, (x) => parseBody(x, false)) }),
   }
   checkDesign(design)
   return design

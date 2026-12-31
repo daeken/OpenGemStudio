@@ -442,6 +442,10 @@ export function exchangeFile(d: Design, kind: ExchangeFormat): ExchangeFile {
   const stock = stockTiers(d, mesh),
     tiers = [...stock, ...d.tiers],
     warnings = new Set<string>()
+  if (d.jewelry)
+    warnings.add(
+      'This file contains the loose stone only. Save an .ogs project to keep all jewelry and embedded cuts.',
+    )
   if (kind === 'psdd') return writePsdd(d, mesh, warnings)
   if (stock.length) warnings.add('Remaining starting-block faces will be written as cuts.')
   if (kind !== 'gem' && d.exchange?.preform)

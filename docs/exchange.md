@@ -12,6 +12,10 @@
 
 Use **File → Export design** to choose a destination format. The dialog shows conversions that apply to this design. In browsers with local file access you can also use **Save GCS as**.
 
+## Keep the jewelry with the cut
+
+Use **Jewelry → Save .ogs** to preserve the collection and its embedded cuts. Older versions of OpenGemStudio can discard jewelry when resaving. All cutting formats carry the loose stone alone. For an assembled GLB or a metal STL or 3MF, open [Jewelry → Export](jewelry.md#send-a-design). The loose-stone mesh importer expects one convex gemstone. Use the original `.ogs` for editable jewelry.
+
 ## What travels with the cut
 
 | File                                               | Read                 | Write | What to expect                                                                                                                                                                            |

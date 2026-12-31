@@ -1,7 +1,7 @@
 {
   "name": "OpenGemStudio",
   "short_name": "OpenGemStudio",
-  "description": "Design faceted gemstones, simulate light and print cutting sheets.",
+  "description": "Design gemstones and jewelry, simulate light and print cutting sheets.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

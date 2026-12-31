@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Book } from '../jewelry/model'
 import type { SheetStyle } from '../core/sheet'
 import { studioView } from '../core/camera'
 import { commitCut, cutSetup, newId, remapDraft, solve, uncut, type Cut } from '../core/cut'
@@ -41,6 +42,7 @@ export type Tool =
   | 'folder'
   | 'spectral'
   | 'help'
+  | 'jewelry'
   | 'about'
   | 'tier'
   | 'rough'
@@ -171,7 +173,9 @@ export function useWorkspace() {
   const [view, setView] = useState<View>(studioView)
   const [style, setStyle] = useState<Style>(design.tiers.length ? 'Render' : 'Solid')
   const [panel, setPanel] = useState<'sequence' | 'editor' | null>(null)
-  const [tool, setTool] = useState<Tool | null>(null)
+  const [tool, setTool] = useState<Tool | null>(() =>
+    location.hash === '#jewelry' ? 'jewelry' : null,
+  )
   const [message, setMessage] = useState('')
   const [stored, setStored] = useState(true)
 
@@ -242,11 +246,13 @@ export function useWorkspace() {
   const [linked, setLinked] = useState<DocumentLink | null>(null)
   const [reviewSave, review] = useState(false)
   const diskFile = linked?.id === current.id ? linked : null
-  const diskDirty = !!diskFile && diskFile.saved !== design
+  const diskDirty =
+    !!diskFile &&
+    (diskFile.saved !== design || (!!design.jewelry && fileKind(diskFile.handle.name) === 'gcs'))
   const request = useRef(0)
   const latest = useRef({ current, cut })
   latest.current = { current, cut }
-  const mesh = useMemo(() => build(design)!, [design])
+  const mesh = useMemo(() => build(design)!, [design.tiers, design.gear, design.rough])
   const base = useMemo(() => uncut(design, cut.id), [design, cut.id])
   const result = useMemo(() => solve(design, cut, base, prefs.gcs), [design, cut, base, prefs.gcs])
   const original = design.tiers.find((t) => t.id === cut.id)
@@ -341,10 +347,44 @@ export function useWorkspace() {
       !['tier', 'preferences', 'help', 'about', 'gear', 'folder'].includes(next) &&
       !allowDiscard()
     )
-      return
+      return false
     setPicking(false)
     setTool(next)
+    return true
   }
+  // A bookmark opens the studio without putting project data into the URL.
+  // A history entry made inside the app lets Back return to the cut.
+  useEffect(() => {
+    if (tool === 'jewelry' && location.hash !== '#jewelry') {
+      try {
+        history.pushState({ jewelry: true }, '', '#jewelry')
+      } catch {
+        /* file viewers may disable history */
+      }
+    }
+    if (tool !== 'jewelry' && location.hash === '#jewelry') {
+      try {
+        history.replaceState(null, '', location.href.split('#')[0])
+      } catch {
+        /* optional */
+      }
+    }
+  }, [tool])
+  useEffect(() => {
+    function navigate() {
+      if (location.hash === '#jewelry') {
+        if (tool !== 'jewelry' && !open('jewelry')) {
+          try {
+            history.replaceState(null, '', location.href.split('#')[0])
+          } catch {
+            /* optional */
+          }
+        }
+      } else if (tool === 'jewelry') close()
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  })
   function select(id: string | null, face?: Face, dialog?: 'tier' | 'delete') {
     if ((id !== cut.id || dialog === 'delete') && !allowDiscard()) return
     if (id !== cut.id || !cut.dirty)
@@ -381,6 +421,27 @@ export function useWorkspace() {
     if (notice) setMessage(notice)
     return true
   }
+  const lastJewelry = useRef<{ tag: string; design: Design; time: number } | null>(null)
+  // Jewelry edits never alter the cut. Share its tiers and mesh across the
+  // history stack, and coalesce repeated strokes on the same numeric field.
+  function editJewelry(jewelry: Book, tag = '') {
+    const next = { ...design, jewelry }
+    try {
+      serialize(next)
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Project too large.')
+      return false
+    }
+    const prior = lastJewelry.current
+    const time = Date.now()
+    if (!tag || prior?.tag !== tag || prior.design !== design || time - prior.time > 750) {
+      setPast((p) => [...p.slice(-79), design])
+    }
+    lastJewelry.current = { tag, design: next, time }
+    setFuture([])
+    setCurrent({ ...current, design: next, time })
+    return true
+  }
   function changeGear(next: Design, round: boolean) {
     if (next.gear === design.gear) return true
     if (!change(next)) return false
@@ -415,7 +476,7 @@ export function useWorkspace() {
     setRenderView(studioView)
     setPanel(null)
     setWide(false)
-    close()
+    setTool(d.jewelry ? 'jewelry' : null)
     return next.id
   }
   function duplicate(source: Design) {
@@ -620,7 +681,11 @@ export function useWorkspace() {
         })
         if (gcsData) close()
       }
-      setMessage('Saved ' + handle.name)
+      setMessage(
+        gcsData && design.jewelry
+          ? 'Cut saved. Save a separate .ogs to keep your jewelry.'
+          : 'Saved ' + handle.name,
+      )
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError'))
         setMessage(e instanceof Error ? e.message : 'Unable to save changes to disk.')
@@ -674,6 +739,9 @@ export function useWorkspace() {
     reset,
     select,
     apply,
+    editJewelry,
+    canUndoJewelry: past.at(-1)?.tiers === design.tiers,
+    canRedoJewelry: future[0]?.tiers === design.tiers,
     canUndo: cut.dirty || past.length > 0,
     canRedo: future.length > 0,
     undo,

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, lazy, Suspense, type HTMLAttributes } from 'react'
 import { droppedCollection } from '../exchange/catalog'
 import { X } from 'lucide-react'
 import { Header, MobileNav, Status } from './Header'
@@ -7,6 +7,8 @@ import { Sequence } from './Sequence'
 import { Viewport } from './Viewport'
 import { Tools } from './Tools'
 import { useWorkspace } from './workspace'
+
+const Workbench = lazy(() => import('../jewelry/ui/Workbench'))
 
 export function App() {
   const ws = useWorkspace()
@@ -29,26 +31,41 @@ export function App() {
         )
     }
   }
+  const drag: HTMLAttributes<HTMLDivElement> = {
+    onDragOver: (e) => {
+      if (e.dataTransfer.types.includes('Files')) {
+        e.preventDefault()
+        if (!document.querySelector('dialog[open]')) setDrop(true)
+      }
+    },
+    onDragLeave: (e) => {
+      if (e.relatedTarget === null) setDrop(false)
+    },
+    onDrop: (e) => {
+      if (e.dataTransfer.files.length || e.dataTransfer.types.includes('Files')) {
+        e.preventDefault()
+        setDrop(false)
+        if (!document.querySelector('dialog[open]')) void dropped(e.dataTransfer)
+      }
+    },
+  }
+  if (ws.tool === 'jewelry')
+    return (
+      <div className="j-shell" {...drag}>
+        <Suspense
+          fallback={
+            <div className="j-loading" role="status">
+              Opening jewelry studio…
+            </div>
+          }
+        >
+          <Workbench key={ws.currentId} ws={ws} />
+        </Suspense>
+        {drop && <div className="drop-file">Drop to open a project</div>}
+      </div>
+    )
   return (
-    <div
-      className={'app ' + (ws.wide ? 'wide' : '')}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault()
-          setDrop(true)
-        }
-      }}
-      onDragLeave={(e) => {
-        if (e.relatedTarget === null) setDrop(false)
-      }}
-      onDrop={(e) => {
-        if (e.dataTransfer.files.length || e.dataTransfer.types.includes('Files')) {
-          e.preventDefault()
-          setDrop(false)
-          void dropped(e.dataTransfer)
-        }
-      }}
-    >
+    <div className={'app ' + (ws.wide ? 'wide' : '')} {...drag}>
       <Header ws={ws} />
       <div className="workspace">
         <Sequence ws={ws} />

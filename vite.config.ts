@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: './',
   plugins: [react()],
+  optimizeDeps: { include: ['fflate', 'manifold-3d'] },
   build: {
     target: 'es2022',
     rolldownOptions: {

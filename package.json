@@ -1,7 +1,7 @@
 {
   "name": "opengemstudio",
-  "version": "0.2.1",
-  "description": "A browser workbench for faceting, rendering and evaluating gemstones.",
+  "version": "0.3.0",
+  "description": "A browser workbench for gem faceting, crystal optics and jewelry design.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -16,13 +16,16 @@
     "notices": "sh scripts/notices.sh",
     "icons": "node scripts/icons.mjs",
     "optics": "sh scripts/optics.sh",
+    "jewelry": "sh scripts/jewelry.sh",
     "deploy": "npm run build && sh scripts/publish-pages.sh"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "fflate": "0.8.4",
     "gifenc": "^1.0.3",
     "lucide-react": "^1.97.0",
+    "manifold-3d": "4.0.0",
     "pdf-lib": "1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

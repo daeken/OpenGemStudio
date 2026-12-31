@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 {
   printf '%s\n' 'OpenGemStudio includes the following third-party software and fonts.'
-  for p in react react-dom scheduler lucide-react gifenc pdf-lib @pdf-lib/standard-fonts @pdf-lib/upng pako tslib @fontsource-variable/inter @fontsource-variable/jetbrains-mono; do
+  for p in react react-dom scheduler manifold-3d fflate lucide-react gifenc pdf-lib @pdf-lib/standard-fonts @pdf-lib/upng pako tslib @fontsource-variable/inter @fontsource-variable/jetbrains-mono; do
     printf '\n--- %s ---\n\n' "$p"
     cat "node_modules/$p"/LICENSE*
   done

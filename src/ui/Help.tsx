@@ -1,3 +1,4 @@
+import { JewelryGuide } from '../jewelry/ui/Guide'
 import { useState } from 'react'
 import { BookOpen, ExternalLink, Code2, Keyboard } from 'lucide-react'
 import { Dialog } from './controls'
@@ -245,6 +246,7 @@ const sections = [
       </p>
     </>,
   ],
+  ['Jewelry design', <JewelryGuide />],
   [
     'Design exchange',
     <>
@@ -361,10 +363,10 @@ export function HelpDialog({ ws }: ToolProps) {
       >
         <div className="stack about">
           <img src="./gem.svg" alt="" width="58" height="58" />
-          <h2>OpenGemStudio 0.2.1</h2>
+          <h2>OpenGemStudio 0.3.0</h2>
           <p>
-            An independent, open-source workbench for gem design. All cutting, ray tracing and
-            export run in your browser.
+            An independent, open-source workbench for gemstone and jewelry design. All modeling, ray
+            tracing and export run in your browser.
           </p>
           <p>
             Released under the MIT License. Independent of Gem Cut Studio. Spectral rendering and

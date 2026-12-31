@@ -78,6 +78,12 @@ Drop a cut, folder or ZIP on the studio. A triangle beside a design title means 
 
 For a DataVue collection include the index, design stores and any drawing stores. A picture button opens the archived illustration beside its catalog information. Rotate a 3D thumbnail and choose **Open cut** for the actual instructions when available. **Drawings** lists archived pictures, including those without an associated cut.
 
+## Mount the finished stone
+
+Set the physical dimensions in **Tools → Size and yield**. Click **Jewelry** to place the cut in a setting and compare ring, pendant, earring and chain designs. **Collection → Try examples** previews seven options fitted to your stone. **Back to cut studio** returns to the facets. A linked stone updates when you apply a cut. Save the complete collection with **Save .ogs**.
+
+See the [jewelry guide](jewelry.md) for independent accents, measurements, fitted metal and 3D exports.
+
 ## Keep and share the result
 
 If you work from a collection, set **Edit → Preferences → Open shortcut** to **Browse folder**. Press **Ctrl+O** or **⌘O** to return to the collection. Where supported, **Remember a folder** stores a read-only shortcut. Select **Reopen** to load it on your next visit.

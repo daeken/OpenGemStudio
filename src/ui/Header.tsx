@@ -1,3 +1,4 @@
+import { PieceIcon } from '../jewelry/ui/PieceIcon'
 import { useEffect, useRef, useState } from 'react'
 import {
   TriangleAlert,
@@ -228,6 +229,7 @@ export function Header({ ws }: { ws: Workspace }) {
     },
   ]
   const toolItems: MenuItems = [
+    { label: 'Jewelry studio', icon: <PieceIcon kind="Ring" />, action: () => open('jewelry') },
     {
       label: 'Cutting assistant',
       icon: <CirclePlay />,
@@ -390,6 +392,15 @@ export function Header({ ws }: { ws: Workspace }) {
         </button>
       </div>
       <div className="header-right">
+        <button
+          className="to-jewelry"
+          aria-label="Jewelry"
+          title="Open jewelry studio"
+          onClick={() => open('jewelry')}
+        >
+          <PieceIcon kind="Ring" />
+          <span>Jewelry</span>
+        </button>
         <div className="history-actions">
           <IconButton title="Undo" onClick={undo} disabled={!ws.canUndo}>
             <Undo2 />

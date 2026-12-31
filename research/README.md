@@ -37,12 +37,14 @@ mkdir -p "$work/samples" "$work/desktop"
 python research/audit.py "$work/samples" --fetch > "$work/structure.json"
 OGS_SAMPLES="$work/samples" OGS_PROBES="$work/desktop" \
   OGS_SAMPLE_REPORT="$work/sample-results.json" \
-  node_modules/.bin/vitest run tests/corpus.test.ts
+  node_modules/.bin/vitest run tests/corpus.test.ts tests/mounts.study.test.ts
 ```
 
 The optional `--fetch` switch retrieves the 17 individual examples listed at pinned repository commits. Each file's SHA-256 must match. You can instead place those files directly in the sample folder under the listed base names and omit `--fetch`. A different input, a renamed file or additional design files can change the study. Use a fresh directory for each run. `OGS_PROBES` writes twelve **original** design files and can replace existing files of the same name.
 
 [The sample test](../tests/corpus.test.ts) compares four independent GEM and ASC pairs and converts all 17 inputs to GCS, ASC, GEM and PSDD. It recenters each mesh at its bounding box center and divides by its X width. It measures nearest-vertex distance in both directions and relative volume change. It requires distance below 10⁻⁴ widths and relative volume change below 10⁻⁵. This allows rounding in older text exports. There is no search over rotations or reflections.
+
+[The jewelry test](../tests/mounts.study.test.ts) saves and reopens a project for each of the 17 cuts in each of the 27 styles. It compares every vertex of the central stone to the source in local millimeters. After accounting for the shift to the girdle origin, the largest displacement must be below 10⁻⁵ mm. The 459 comparisons check that the cut survives the round trip. Mechanical fit needs separate review.
 
 ## Optional desktop checks
 
@@ -87,7 +89,10 @@ OGS_DATAVUE="$collection" OGS_DRAWINGS_REPORT="$work/drawings.json" \
   node_modules/.bin/vitest run tests/drawings.study.test.ts
 OGS_DATAVUE="$collection" OGS_SURFACES=1 OGS_SURFACE_REPORT="$work/surfaces.json" \
   node_modules/.bin/vitest run tests/models.study.test.ts
+OGS_DATAVUE="$collection" node_modules/.bin/vitest run tests/mounts.study.test.ts
 ```
+
+The jewelry test cycles through the 27 styles in order, using one style per stored schedule. Across 4,090 schedules the largest measured displacement from the source was below 0.000002 mm. The test also checks that each assembly has finite dimensions and positive stone and metal weight. The archive and all third-party sample files stay outside the app and repository.
 
 The complete run can take tens of minutes. Omit `OGS_DV_ROUNDTRIP` entirely for an import-only check. [The test](../tests/datavue.test.ts) retains each stored schedule including duplicate and update records, collapses duplicate references to a single stored file and records catalog-only entries. For each comparison, every vertex of each normalized body is checked against all of the other body's face planes. Both maximum outward excess and relative volume error must be below 10⁻⁵. Matching vertices along a subdivided edge are unnecessary.
 

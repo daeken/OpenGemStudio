@@ -104,6 +104,7 @@ export interface Design {
   details?: DesignDetails
   exchange?: ExchangeMetadata
   spectrum?: Spectrum
+  jewelry?: import('../jewelry/model').Book
 }
 
 export interface Plane {

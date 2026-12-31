@@ -116,11 +116,19 @@ export function download(name: string, data: Blob | string, mime = 'text/plain')
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
-export async function canvasToBlob(canvas: HTMLCanvasElement) {
+export async function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type: 'image/png' | 'image/jpeg' = 'image/png',
+  quality?: number,
+) {
   return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
-      else reject(new Error('Image could not be encoded.'))
-    }, 'image/png'),
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob)
+        else reject(new Error('Image could not be encoded.'))
+      },
+      type,
+      quality,
+    ),
   )
 }

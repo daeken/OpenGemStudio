@@ -40,8 +40,12 @@ const assets = await readdir(new URL('assets/', dist))
 for (const [engine, name] of [
   ['optics', 'pleochroma'],
   ['psdd', 'psdd'],
+  ['jewelry', 'jewelry'],
+  ['manifold', 'manifold'],
 ]) {
-  const wasm = assets.find((f) => f.startsWith(name + '_bg-') && f.endsWith('.wasm'))
+  const wasm = assets.find(
+    (f) => f.startsWith(name + (engine === 'manifold' ? '-' : '_bg-')) && f.endsWith('.wasm'),
+  )
   if (!wasm) throw new Error(name + ' missing from build')
   const bytes = (await read('assets/' + wasm)).toString('base64')
   html = html.replace(
@@ -107,7 +111,7 @@ if (process.env.OGS_SITE_URL) {
     url: site.href,
     title: 'OpenGemStudio',
     description:
-      'Design faceted gems, compare crystal optics with Pleochroma and print cutting sheets. Free and open source, right in your browser.',
+      'Design gemstones and jewelry, compare crystal optics with Pleochroma and print cutting sheets. Free and open source in your browser.',
     image: new URL('preview.png', site).href,
     'image:type': 'image/png',
     'image:width': String(preview.readUInt32BE(16)),

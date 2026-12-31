@@ -1,5 +1,7 @@
 # Geometry and optical model
 
+The [jewelry guide](jewelry.md#how-the-model-works) covers setting geometry, the assembly renderer, the mounted Pleochroma pass and solid checks.
+
 ## Coordinates
 
 The block of rough is centered on the origin. X is width, Y is length and positive Z points toward the crown. Each design stores a millimeter scale separately. The zero tooth is displayed as the number of teeth on the gear. Looking directly at the pavilion, zero is at twelve o'clock and indices increase clockwise. The crown view flips the vertical axis. **Edit → Preferences → GCS index numbering** reverses the displayed and entered index on pavilion and vertical girdle cuts. The indicated position is `−i mod G` on those tiers. The geometry and file conversions use the original internal indices.

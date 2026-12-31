@@ -2,7 +2,7 @@
 
 [Open the studio](https://opengemstudio.com/) · [Cut a round](guide.md) · [File compatibility](exchange.md) · [How the model works](model.md)
 
-This guide maps workflows from the [Gem Cut Studio 1.1.0 manual](https://www.gemcutstudio.com/app_download/UserManual_v110.pdf) to OpenGemStudio 0.2.1. The page links open the relevant sections of the manual. OpenGemStudio is an independent implementation.
+This guide maps workflows from the [Gem Cut Studio 1.1.0 manual](https://www.gemcutstudio.com/app_download/UserManual_v110.pdf) to OpenGemStudio 0.3.0. The page links open the relevant sections of the manual. OpenGemStudio is an independent implementation.
 
 ## First visit
 
@@ -22,6 +22,10 @@ Drop a `.gcs`, `.gem` or `.asc` file anywhere in the workbench. Check **File →
 | [Check weight and light paths](https://www.gemcutstudio.com/app_download/UserManual_v110.pdf#page=31)   | **Tools → Size and yield** changes physical dimensions or weight. **Tools → Light paths** traces selected rays with incidence angles and a critical-angle cone.                  | Check specific gravity and dimensions against the rough. The path diagram uses a single refractive index, even when a spectral preview is active.     |
 | [Proof-cut and print](https://www.gemcutstudio.com/app_download/UserManual_v110.pdf#page=33)            | **Tools → Cutting assistant** steps through facets and tiers. **File → Cutting instructions** makes a PDF, a printed sheet or CSV.                                               | Check the order, stock and notes. The three PDF layouts have independent typography and label placement.                                              |
 | [Customize materials and lights](https://www.gemcutstudio.com/app_download/UserManual_v110.pdf#page=58) | Import `materials.xml` or a 256 × 256 lighting PNG through **Tools → Material and lighting**. Export personal presets and maps there too.                                        | The browser reads the files you select. It does not scan another program’s installation. Match the lighting map separately when sharing a GCS file.   |
+
+## Use the cut in jewelry
+
+OpenGemStudio also includes an independent [jewelry designer](jewelry.md). **Jewelry** links the active stone to editable settings at its physical dimensions. Keep pieces and embedded cuts together in `.ogs`. A GCS export contains the faceting design alone.
 
 ## What still differs
 
